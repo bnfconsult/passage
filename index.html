@@ -6,8 +6,19 @@
 <title>Passage — l'après-décès, pas à pas</title>
 <meta name="claude:search" content="Prototype de web app pour accompagner les familles après un décès : site vitrine et logiciel mobile. On y suit un parcours de démarches cochables par étapes, on prépare des courriers pré-remplis aux organismes, on trouve la mairie et le notaire près de chez soi, on répartit les tâches en famille et on range les documents. Style doux, vert sauge, aperçu mobile, tablette et ordinateur.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@1,9..144,400;1,9..144,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@1,9..144,400;1,9..144,500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<script>
+/* Filet de sécurité : si le logiciel ne démarre pas, on le dit à l'écran avec la cause. */
+(function(){var err='',shown=false;
+function show(){if(shown||!document.body)return;shown=true;var d=document.createElement('div');d.id='bootErr';
+d.setAttribute('style','position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#fff;color:#14202b;border:2px solid #b45a3a;border-radius:16px;padding:16px;font:15px/1.5 sans-serif');
+d.appendChild(document.createTextNode("Passage n'a pas pu démarrer. Faites une capture de ce message : "+(err||'aucune erreur signalée')+' | '+navigator.userAgent));document.body.appendChild(d)}
+window.addEventListener('error',function(e){if(e.message&&!window.PP){err=e.message+' (ligne '+e.lineno+')'}});
+window.addEventListener('load',function(){setTimeout(function(){if(!window.PP)show()},1500)});
+setTimeout(function(){if(!window.PP)show()},8000)})();
+</script>
 <style>
+[hidden]{display:none!important}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{font-family:Manrope,system-ui,sans-serif;background:#0d1620;color:#14202b;-webkit-font-smoothing:antialiased}
@@ -25,16 +36,16 @@ a{color:inherit;text-decoration:none}
 #frame[data-dev=mobile]::before{content:"";position:absolute;top:24px;left:50%;transform:translateX(-50%);width:120px;height:34px;background:#000;border-radius:20px;z-index:50}
 #frame[data-dev=tablet]{width:820px;height:1180px;border-radius:38px;padding:16px;box-shadow:0 0 0 2px #2b3946,0 30px 80px rgba(0,0,0,.6)}
 #frame[data-dev=desktop]{width:min(1400px,100%);height:calc(100vh - 90px);border-radius:14px;padding:0;background:#fff;box-shadow:0 30px 80px rgba(0,0,0,.5)}
-@media (max-width:430px){.stage{padding:0}.bar{display:none}#frame[data-dev]{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:0;box-shadow:none}#frame::before{display:none}}
-@media (max-height:900px) and (min-width:431px){#frame[data-dev=tablet]{transform:scale(.72);transform-origin:top center;margin-bottom:-330px}}
+@media (max-width:500px){.stage{padding:0}.bar{display:none}#frame[data-dev]{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:0;box-shadow:none}#frame::before{display:none}}
+@media (max-height:900px) and (min-width:501px){#frame[data-dev=tablet]{transform:scale(.72);transform-origin:top center;margin-bottom:-330px}}
 /* ---------- App ---------- */
 #app{--bg:#f5f3ef;--card:#fff;--ink:#14202b;--mute:#66727c;--line:#e6e1d8;--acc:#2f6f68;--acc2:#e7f0ee;--warm:#c4835a;--solid:#14202b;--r:22px;
 container-name:app;container-type:size;position:relative;width:100%;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;border-radius:42px;display:flex;flex-direction:column}
 #frame[data-dev=tablet] #app{border-radius:24px}#frame[data-dev=desktop] #app{border-radius:14px}
-@media (max-width:430px){#app{border-radius:0}}
+@media (max-width:500px){#app{border-radius:0}}
 #top{flex:none;display:flex;align-items:center;gap:10px;padding:54px 20px 12px;background:rgba(245,243,239,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);z-index:20}
 #frame[data-dev=tablet] #top,#frame[data-dev=desktop] #top{padding-top:14px}
-@media (max-width:430px){#frame[data-dev] #top{padding-top:max(14px,env(safe-area-inset-top))}}
+@media (max-width:500px){#frame[data-dev] #top{padding-top:max(14px,env(safe-area-inset-top))}}
 .logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:22px;letter-spacing:-.5px;min-width:0;white-space:nowrap}
 .logo i{font-family:Fraunces,serif;font-weight:400;color:var(--acc)}
 .logo svg{flex:none}
@@ -95,8 +106,8 @@ h3{font-size:17px;font-weight:700}
 #toast{position:absolute;left:50%;bottom:100px;transform:translate(-50%,30px);background:var(--solid);color:#fff;padding:13px 20px;border-radius:16px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.3s;z-index:90;max-width:88%;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 /* sheet / modal */
-.pv-sheet{position:absolute;inset:0;background:rgba(10,18,26,.4);backdrop-filter:blur(3px);z-index:80;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:.25s}
-.pv-sheet.on{opacity:1;pointer-events:auto}
+.pv-sheet{position:absolute;inset:0;background:rgba(10,18,26,.4);backdrop-filter:blur(3px);z-index:80;display:flex;align-items:flex-end;justify-content:center;opacity:0;visibility:hidden;pointer-events:none;transition:.25s}
+.pv-sheet.on{opacity:1;visibility:visible;pointer-events:auto}
 .pv-sheet .in{background:var(--bg);width:100%;max-width:640px;max-height:88%;overflow:auto;border-radius:28px 28px 0 0;padding:22px 20px 34px;transform:translateY(40px);transition:.3s}
 .pv-sheet.on .in{transform:none}
 @container app (min-width:700px){.pv-sheet{align-items:center}.pv-sheet .in{border-radius:28px}}
@@ -106,7 +117,7 @@ h3{font-size:17px;font-weight:700}
 /* ---------- VITRINE ---------- */
 .vh{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;padding:14px 20px;background:rgba(245,243,239,.85);backdrop-filter:blur(14px);border-bottom:1px solid transparent}
 #frame[data-dev=mobile] .vh{padding-top:56px}
-@media (max-width:430px){#frame[data-dev] .vh{padding-top:max(14px,env(safe-area-inset-top))}}
+@media (max-width:500px){#frame[data-dev] .vh{padding-top:max(14px,env(safe-area-inset-top))}}
 .vh nav{display:none;gap:22px;font-weight:600;font-size:15px}
 .vh nav a{text-decoration:none;color:#3b4852}
 .vh .burg{display:grid}
@@ -401,7 +412,6 @@ button:focus-visible,a:focus-visible,label:focus-within{outline:3px solid #7fb7b
       <div class="wm">avec vous</div>
     </div>
   </footer>
-  <a class="btn acc" id="fab" href="#parcours">Voir le logiciel →</a>
 </section>
 
 <!-- ================= DOSSIER (+) ================= -->
@@ -534,6 +544,7 @@ button:focus-visible,a:focus-visible,label:focus-within{outline:3px solid #7fb7b
       </nav>
       </div>
 
+      <a class="btn acc" id="fab" href="#parcours">Voir le logiciel →</a>
       <div id="toast"></div>
       <div class="pv-sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
     </div>
@@ -684,7 +695,7 @@ function renderNav(){const n=active().filter(t=>!done[t[0]]&&daysLeft(t)<=7).len
 $('#menuBtn').onclick=()=>sheet(`<h2 style="margin-bottom:8px">Menu</h2>
  ${[['bo','👤',logged?'Mon espace':'Se connecter'],['kit','🧰','Le kit complet'],['famille','👪','La famille'],['coffre','🗂️','Le coffre à documents'],['dossier','✏️','Ma situation'],['accueil','🌿','Retour au site']].map(([h,i,l])=>`<a class="lnk" href="#${h}" data-close>${i}&nbsp; ${l}</a>`).join('')}
  <button class="lnk" data-close id="mTour">✨&nbsp; Revoir la visite guidée</button>
- <button class="lnk" id="mReset">↺&nbsp; Tout effacer de cet appareil</button>`);
+ <button class="lnk" id="mReset">↺&nbsp; Tout effacer de cet appareil</button><p class="small muted" style="margin-top:12px">Version du 19/12/2026, n° 2</p>`);
 document.addEventListener('click',e=>{
   if(e.target.id==='mTour'){setTimeout(()=>tour(TOURS.main),300)}
   if(e.target.id==='mReset')sheet(`<h2>Tout effacer ?</h2><p class="muted" style="margin:10px 0 16px;line-height:1.6">Le dossier, les courriers, la répartition et les pièces du coffre seront supprimés de cet appareil. C'est définitif. Enregistrez une copie avant si vous en avez besoin.</p><div class="pg-acts"><button class="btn ghost" data-export>Enregistrer une copie</button><button class="btn" id="mWipe">Tout effacer</button></div><button class="btn ghost" data-close style="width:100%;margin-top:8px">Annuler</button>`);
