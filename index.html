@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Passage — l'après-décès, pas à pas</title>
+<meta name="claude:search" content="Prototype de web app pour accompagner les familles après un décès : site vitrine et logiciel mobile. On y suit un parcours de démarches cochables par étapes, on prépare des courriers pré-remplis aux organismes, on trouve la mairie et le notaire près de chez soi, on répartit les tâches en famille et on range les documents. Style doux, vert sauge, aperçu mobile, tablette et ordinateur.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@1,9..144,400;1,9..144,500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Manrope,system-ui,sans-serif;background:#0d1620;color:#14202b;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+a{color:inherit;text-decoration:none}
+/* ---------- Aperçu ---------- */
+.stage{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:14px 12px 20px;gap:14px;background:radial-gradient(1200px 600px at 50% -10%,#1d3040,#0d1620)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.seg{display:flex;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:3px}
+.seg button{color:#c9d6e0;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;min-height:36px}
+.seg button.on{background:#fff;color:#0d1620}
+#frame{position:relative;background:#000;transition:width .35s,height .35s}
+#frame[data-dev=mobile]{width:390px;height:844px;border-radius:54px;padding:12px;box-shadow:0 0 0 2px #2b3946,0 30px 80px rgba(0,0,0,.6)}
+#frame[data-dev=mobile]::before{content:"";position:absolute;top:24px;left:50%;transform:translateX(-50%);width:120px;height:34px;background:#000;border-radius:20px;z-index:50}
+#frame[data-dev=tablet]{width:820px;height:1180px;border-radius:38px;padding:16px;box-shadow:0 0 0 2px #2b3946,0 30px 80px rgba(0,0,0,.6)}
+#frame[data-dev=desktop]{width:min(1400px,100%);height:calc(100vh - 90px);border-radius:14px;padding:0;background:#fff;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+@media (max-width:430px){.stage{padding:0}.bar{display:none}#frame[data-dev]{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:0;box-shadow:none}#frame::before{display:none}}
+@media (max-height:900px) and (min-width:431px){#frame[data-dev=tablet]{transform:scale(.72);transform-origin:top center;margin-bottom:-330px}}
+/* ---------- App ---------- */
+#app{--bg:#f5f3ef;--card:#fff;--ink:#14202b;--mute:#66727c;--line:#e6e1d8;--acc:#2f6f68;--acc2:#e7f0ee;--warm:#c4835a;--solid:#14202b;--r:22px;
+container-name:app;container-type:size;position:relative;width:100%;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;border-radius:42px;display:flex;flex-direction:column}
+#frame[data-dev=tablet] #app{border-radius:24px}#frame[data-dev=desktop] #app{border-radius:14px}
+@media (max-width:430px){#app{border-radius:0}}
+#top{flex:none;display:flex;align-items:center;gap:10px;padding:54px 20px 12px;background:rgba(245,243,239,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);z-index:20}
+#frame[data-dev=tablet] #top,#frame[data-dev=desktop] #top{padding-top:14px}
+@media (max-width:430px){#frame[data-dev] #top{padding-top:max(14px,env(safe-area-inset-top))}}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:22px;letter-spacing:-.5px;min-width:0;white-space:nowrap}
+.logo i{font-family:Fraunces,serif;font-weight:400;color:var(--acc)}
+.logo svg{flex:none}
+.sp{flex:1}
+.ibtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;position:relative}
+.ibtn:hover{background:rgba(0,0,0,.05)}
+.badge{position:absolute;top:5px;right:4px;background:#d9534f;color:#fff;font-size:11px;font-weight:700;min-width:19px;height:19px;border-radius:10px;display:grid;place-items:center;border:2px solid var(--bg)}
+.body{flex:1;display:flex;min-height:0}
+#scr{flex:1;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
+section[data-screen]{padding:24px 20px 130px;max-width:1080px;margin:0 auto;animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}}
+/* tabs */
+#tabs{position:absolute;left:14px;right:14px;bottom:16px;display:flex;justify-content:space-around;padding:7px;border-radius:30px;background:rgba(255,255,255,.72);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 10px 30px rgba(20,32,43,.15),inset 0 0 0 1px rgba(255,255,255,.7);z-index:30}
+#tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:600;color:#55626c;padding:7px 2px;border-radius:24px;min-height:52px;justify-content:center}
+#tabs button.on{background:rgba(255,255,255,.95);color:var(--acc);box-shadow:0 2px 10px rgba(0,0,0,.07)}
+#tabs .plus span.c{width:36px;height:36px;border-radius:50%;background:var(--solid);color:#fff;display:grid;place-items:center;margin-top:-4px}
+#tabs .plus.on span.c{background:var(--acc)}
+@container app (min-width:900px){
+  #tabs{position:static;flex-direction:column;justify-content:flex-start;width:220px;border-radius:0;background:#fff;box-shadow:none;border-right:1px solid var(--line);padding:20px 12px;gap:4px;order:-1}
+  #tabs button{flex:none;flex-direction:row;gap:12px;font-size:15px;padding:12px 14px;justify-content:flex-start}
+  #tabs .plus{order:-1;margin-bottom:10px}
+  #tabs .plus span.c{margin:0}
+  #tabs .plus{background:var(--solid)!important;color:#fff!important}
+  section[data-screen]{padding:40px 40px 60px}
+}
+.app[data-r=accueil] #top,.app[data-r=accueil] #tabs{display:none}
+/* ---------- Composants ---------- */
+.eyebrow{font-size:14px;font-weight:700;color:var(--acc);margin-bottom:10px;letter-spacing:.2px}
+h1.t{font-size:clamp(32px,8cqi,52px);line-height:1.06;letter-spacing:-1.2px;font-weight:800}
+h1.t em,h2 em,.serif{font-family:Fraunces,serif;font-weight:400;font-style:italic;color:var(--acc);letter-spacing:-.5px}
+.lead{font-size:18px;line-height:1.5;color:var(--mute);margin:14px 0 24px;max-width:620px}
+h2{font-size:22px;font-weight:800;letter-spacing:-.4px}
+h3{font-size:17px;font-weight:700}
+.card{background:var(--card);border-radius:var(--r);padding:20px;box-shadow:0 1px 0 var(--line),0 8px 24px rgba(20,32,43,.05)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;font-weight:700;font-size:15px;background:var(--solid);color:#fff;white-space:nowrap}
+.btn.acc{background:var(--acc)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.sm{min-height:40px;padding:0 16px;font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;background:var(--acc2);color:var(--acc)}
+.grid{display:grid;gap:14px}
+@container app (min-width:700px){.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}}
+.field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.field input,.field select,.field textarea{min-height:48px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);padding:10px 14px;font-weight:500;font-size:16px}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--acc)}
+.tgl{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:8px 0;border-bottom:1px solid var(--line);font-weight:600;font-size:15px}
+.sw{width:50px;height:30px;border-radius:15px;background:#d4d0c8;position:relative;flex:none;transition:.2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
+.sw.on{background:var(--acc)}.sw.on::after{left:23px}
+.muted{color:var(--mute)}
+.small{font-size:13px}
+.row{display:flex;align-items:center;gap:12px}
+.ava{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
+.prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--acc);border-radius:4px;transition:width .6s}
+.rv{opacity:0;transform:translateY(24px);transition:opacity .7s,transform .7s}
+.rv.in{opacity:1;transform:none}
+/* toast */
+#toast{position:absolute;left:50%;bottom:100px;transform:translate(-50%,30px);background:var(--solid);color:#fff;padding:13px 20px;border-radius:16px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.3s;z-index:90;max-width:88%;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+/* sheet / modal */
+.pv-sheet{position:absolute;inset:0;background:rgba(10,18,26,.4);backdrop-filter:blur(3px);z-index:80;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:.25s}
+.pv-sheet.on{opacity:1;pointer-events:auto}
+.pv-sheet .in{background:var(--bg);width:100%;max-width:640px;max-height:88%;overflow:auto;border-radius:28px 28px 0 0;padding:22px 20px 34px;transform:translateY(40px);transition:.3s}
+.pv-sheet.on .in{transform:none}
+@container app (min-width:700px){.pv-sheet{align-items:center}.pv-sheet .in{border-radius:28px}}
+.grab{width:44px;height:5px;border-radius:3px;background:#cfc9be;margin:0 auto 16px}
+/* menu */
+#menu .lnk{display:flex;align-items:center;gap:14px;padding:14px 6px;border-bottom:1px solid var(--line);font-weight:600;font-size:16px;width:100%;text-align:left;min-height:52px}
+/* ---------- VITRINE ---------- */
+.vh{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;padding:14px 20px;background:rgba(245,243,239,.85);backdrop-filter:blur(14px);border-bottom:1px solid transparent}
+#frame[data-dev=mobile] .vh{padding-top:56px}
+@media (max-width:430px){#frame[data-dev] .vh{padding-top:max(14px,env(safe-area-inset-top))}}
+.vh nav{display:none;gap:22px;font-weight:600;font-size:15px}
+.vh nav a{text-decoration:none;color:#3b4852}
+.vh .burg{display:grid}
+@container app (min-width:1160px){.vh nav{display:flex}.vh .burg{display:none}}
+.vh .btn .long{display:inline}
+@container app (max-width:420px){.vh .btn .long{display:none}.vh .btn{padding:0 16px}.logo{font-size:20px}}
+.vs{padding:0 20px;max-width:1180px;margin:0 auto}
+.hero>*,.meth>*,.grid>*{min-width:0}
+.hero h1{overflow-wrap:break-word}
+.hero{display:grid;gap:28px;padding-top:28px;padding-bottom:50px}
+@container app (min-width:900px){.hero{grid-template-columns:1.05fr .95fr;align-items:center;padding-top:60px;padding-bottom:80px}}
+.hero h1{font-size:clamp(38px,9cqi,78px);line-height:1.02;letter-spacing:-2px;font-weight:800}
+@container app (min-width:900px){.hero h1{font-size:clamp(46px,5.2cqi,76px)}}
+.hero h1 em{display:block;font-family:Fraunces,serif;font-weight:400;font-style:italic;color:var(--acc);letter-spacing:-1px}
+.ask{display:flex;gap:8px;background:var(--card);border-radius:999px;padding:6px;box-shadow:0 10px 30px rgba(20,32,43,.08);max-width:540px;margin-top:22px}
+.ask input{flex:1;min-width:0;border:0;outline:0;padding:0 16px;font-size:16px;background:transparent}
+.scene{position:relative;border-radius:32px;overflow:hidden;aspect-ratio:4/4.4;box-shadow:0 30px 60px rgba(20,32,43,.18)}
+.scene .sl{position:absolute;inset:0;opacity:0;transition:opacity 1.4s}
+.scene .sl.on{opacity:1}
+.glass{background:rgba(255,255,255,.62);backdrop-filter:blur(16px) saturate(1.3);border:1px solid rgba(255,255,255,.7);border-radius:20px}
+.scene .gcard{position:absolute;left:16px;right:16px;bottom:16px;padding:16px}
+.scene .gtag{position:absolute;top:16px;left:16px;padding:8px 14px;font-size:13px;font-weight:700;display:flex;gap:8px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;background:#3fa46a;display:inline-block}
+.vsec{padding-top:70px;padding-bottom:70px;border-top:1px solid var(--line)}
+.vsec h2.big{font-size:clamp(30px,6cqi,52px);line-height:1.06;letter-spacing:-1.2px}
+/* méthode */
+.meth{display:grid;gap:30px;margin-top:30px}
+@container app (min-width:900px){.meth{grid-template-columns:1fr 1fr;gap:60px}}
+.step{padding:22px 0 22px 22px;border-left:3px solid var(--line);opacity:.45;transition:.4s;cursor:pointer}
+.step.on{opacity:1;border-color:var(--acc)}
+.step b{font-size:13px;color:var(--acc);display:block;margin-bottom:6px}
+.step h3{font-size:21px;margin-bottom:6px}
+.stick{position:sticky;top:90px;align-self:start}
+.mock{width:100%;aspect-ratio:560/640;position:relative;border-radius:28px;overflow:hidden;background:linear-gradient(160deg,#e9efe9,#f3e9df)}
+.mock .cv{position:absolute;top:0;left:0;width:560px;height:640px;transform-origin:0 0}
+.mock .pane{position:absolute;inset:0;opacity:0;transition:opacity .5s, transform .5s;transform:translateY(16px)}
+.mock .pane.on{opacity:1;transform:none}
+/* avant après */
+.ba{position:relative;border-radius:28px;overflow:hidden;aspect-ratio:16/10;--x:50%;margin-top:26px;user-select:none}
+.ba .side{position:absolute;inset:0}
+.ba .after{clip-path:inset(0 0 0 var(--x))}
+.ba .knob{position:absolute;top:0;bottom:0;left:var(--x);width:3px;background:#fff;transform:translateX(-50%);pointer-events:none}
+.ba .knob::after{content:"⟷";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.ba input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+.ba .lab{position:absolute;top:14px;padding:7px 13px;font-size:13px;font-weight:700}
+/* chiffres */
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:26px}
+@container app (min-width:900px){.nums{grid-template-columns:repeat(4,1fr)}}
+.num{padding:22px}
+.num strong{font-size:clamp(30px,6cqi,46px);font-weight:800;letter-spacing:-1px;display:block}
+.who{display:flex;align-items:center;gap:14px;padding:20px 0;border-bottom:1px solid var(--line);font-size:clamp(18px,3.4cqi,26px);font-weight:700;width:100%;text-align:left;min-height:60px}
+.who .ar{margin-left:auto;color:var(--acc);transition:.2s}.who:hover .ar{transform:translateX(5px)}
+.price{display:grid;gap:14px;margin-top:26px}
+@container app (min-width:700px){.price{grid-template-columns:1fr 1fr}}
+@container app (min-width:1100px){.price{grid-template-columns:repeat(4,1fr)}}
+.pc{padding:24px;display:flex;flex-direction:column;gap:10px}
+.pc.hi{background:var(--ink);color:#fff}
+.pc.hi .muted{color:#a9b6bf}
+.pc .amt{font-size:36px;font-weight:800;letter-spacing:-1px}
+.pc ul{list-style:none;display:flex;flex-direction:column;gap:8px;font-size:14px;margin:6px 0 12px}
+.pc li::before{content:"✓  ";color:var(--acc);font-weight:800}
+.pc.hi li::before{color:#8fd1c6}
+.faq details{border-bottom:1px solid var(--line);padding:18px 0}
+.faq summary{font-weight:700;font-size:17px;cursor:pointer;list-style:none;min-height:30px}
+.faq p{margin-top:10px;color:var(--mute);line-height:1.6}
+.foot{background:#14202b;color:#c4ced6;padding:50px 20px 140px;margin-top:40px}
+.foot a{color:#fff}
+.wm{font-family:Fraunces,serif;font-style:italic;font-size:clamp(60px,18cqi,200px);color:rgba(255,255,255,.05);line-height:1;margin-top:30px;white-space:nowrap;overflow:hidden}
+#fab{position:absolute;right:16px;bottom:22px;z-index:45;box-shadow:0 12px 30px rgba(47,111,104,.4);transition:.3s}
+.app:not([data-r=accueil]) #fab{display:none}
+/* ---------- Parcours ---------- */
+.phase{margin-top:22px}
+.phase-h{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:6px 0 12px;min-height:56px}
+.phase-h .pn{width:40px;height:40px;border-radius:12px;background:var(--acc2);color:var(--acc);display:grid;place-items:center;font-weight:800;flex:none}
+.phase-h .pp{font-size:13px;color:var(--mute);font-weight:600}
+.task{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;background:var(--card);border-radius:18px;margin-bottom:8px;box-shadow:0 1px 0 var(--line)}
+.task .ck{width:28px;height:28px;border-radius:9px;border:2px solid #c9c3b8;flex:none;display:grid;place-items:center;margin-top:1px;transition:.2s}
+.task.done .ck{background:var(--acc);border-color:var(--acc);color:#fff}
+.task.done .tt{text-decoration:line-through;color:var(--mute)}
+.task .tt{font-weight:700;font-size:15px}
+.task .td{font-size:13.5px;color:var(--mute);margin-top:3px;line-height:1.45}
+.task .tm{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.task .tm span{font-size:12px;font-weight:700;padding:4px 9px;border-radius:8px;background:#f1eee8;color:#5a6670}
+.task .tm .urg{background:#fbe9e2;color:#b45a3a}
+.task .tm .who2{background:var(--acc2);color:var(--acc)}
+.task .tact{margin-left:auto;flex:none}
+.filt{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.filt button{white-space:nowrap;padding:9px 15px;border-radius:999px;background:var(--card);font-weight:600;font-size:14px;box-shadow:inset 0 0 0 1.5px var(--line);min-height:40px}
+.filt button.on{background:var(--solid);color:#fff;box-shadow:none}
+.ring{width:96px;height:96px;flex:none}
+/* kit cards */
+.kc{position:relative;border-radius:26px;overflow:hidden;min-height:230px;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:20px;text-align:left;width:100%}
+.kc h3{font-size:23px;font-weight:800;letter-spacing:-.4px;position:relative}
+.kc p{font-size:14px;opacity:.9;position:relative;margin-top:4px}
+.kc .pl{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.25);backdrop-filter:blur(8px);display:grid;place-items:center;font-size:22px}
+.kc .gtag{position:absolute;top:16px;left:16px;color:var(--ink);padding:8px 13px;font-size:13px;font-weight:700;display:flex;gap:7px;align-items:center}
+/* courriers */
+.org{display:flex;align-items:center;gap:12px;padding:14px;background:var(--card);border-radius:18px;margin-bottom:8px;box-shadow:0 1px 0 var(--line);width:100%;text-align:left}
+.org .ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;flex:none;font-size:20px}
+.st{font-size:12px;font-weight:700;padding:4px 9px;border-radius:8px;white-space:nowrap}
+.st.a{background:#f1eee8;color:#6b757d}.st.p{background:#fff3db;color:#a06a00}.st.s{background:#dff1e8;color:#2c7a52}
+.letter{background:var(--card);border-radius:16px;padding:22px;font-family:Georgia,serif;font-size:14.5px;line-height:1.6;white-space:pre-wrap;box-shadow:inset 0 0 0 1px var(--line)}
+/* carte */
+.map{position:relative;border-radius:26px;overflow:hidden;aspect-ratio:4/3;background:#e8ebe4}
+.pin{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;cursor:pointer;min-width:44px}
+.pin .pb{width:40px;height:40px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:grid;place-items:center;box-shadow:0 6px 14px rgba(0,0,0,.25);border:3px solid #fff}
+.pin .pb span{transform:rotate(45deg);font-size:17px}
+.pin .pl2{margin-top:6px;font-size:11.5px;font-weight:700;background:#fff;padding:3px 8px;border-radius:8px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.pin.sel .pb{transform:rotate(-45deg) scale(1.2)}
+.place{display:flex;gap:12px;align-items:center;padding:14px;background:var(--card);border-radius:18px;margin-bottom:8px;box-shadow:0 1px 0 var(--line)}
+/* experts */
+.exp{padding:18px 18px 0;background:var(--card);border-radius:22px;box-shadow:0 1px 0 var(--line),0 8px 24px rgba(20,32,43,.04);border:2px solid transparent;transition:.2s}
+.exp.sel{border-color:#7fb7b0}
+.exp .ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;color:#fff;font-size:24px;flex:none}
+.exp .go{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);margin-top:14px;padding:14px 0;color:#2b67c9;font-weight:700;width:100%;min-height:52px}
+/* coffre */
+.doc{display:flex;align-items:center;gap:12px;padding:14px;background:var(--card);border-radius:18px;margin-bottom:8px;box-shadow:0 1px 0 var(--line)}
+.doc .ic{width:44px;height:52px;border-radius:9px;background:#f1eee8;display:grid;place-items:center;flex:none;font-size:20px}
+.doc.ok .ic{background:var(--acc2)}
+/* tour */
+.ptour-hole{position:absolute;border-radius:18px;box-shadow:0 0 0 9999px rgba(10,18,26,.55);transition:all .35s;z-index:95;pointer-events:none}
+.ptour-tip{position:absolute;z-index:96;background:#fff;border-radius:20px;padding:18px;width:min(320px,86%);box-shadow:0 20px 50px rgba(0,0,0,.3);transition:all .35s}
+.ptour-tip h4{font-size:17px;margin-bottom:6px}
+.ptour-tip p{font-size:14px;color:var(--mute);line-height:1.5}
+.ptour-tip .row{margin-top:14px;justify-content:space-between}
+/* splash */
+#splash{position:absolute;inset:0;z-index:200;background:#f5f3ef;display:grid;place-items:center;transition:opacity .8s}
+#splash canvas{width:100%;height:100%}
+#splash button{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);font-weight:700;color:var(--mute);min-height:44px;padding:0 18px}
+#splash.off{opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+/* ---------- mode sombre (logiciel seulement, la vitrine reste claire) ---------- */
+.app.dark:not([data-r=accueil]){--bg:#111a22!important;--card:#1b2731!important;--ink:#eef2f4!important;--mute:#a5b2bc!important;--line:#31404c!important;--acc:#7cc4ba!important;--acc2:#213b3a!important;--solid:#3b5160!important;color-scheme:dark}
+.app.dark:not([data-r=accueil]) #top{background:rgba(17,26,34,.92)}
+.app.dark:not([data-r=accueil]) #tabs{background:rgba(27,39,49,.94);box-shadow:inset 0 0 0 1px var(--line)}
+.app.dark:not([data-r=accueil]) #tabs button{color:#b9c5cd}
+.app.dark:not([data-r=accueil]) #tabs button.on{background:#2a3944;color:var(--acc)}
+.app.dark:not([data-r=accueil]) .btn.acc,.app.dark:not([data-r=accueil]) .sw.on,.app.dark:not([data-r=accueil]) .task.done .ck,.app.dark:not([data-r=accueil]) #tabs .plus.on span.c{background:#2f7a71;border-color:#2f7a71}
+.app.dark:not([data-r=accueil]) .sw:not(.on){background:#52616d}
+.app.dark:not([data-r=accueil]) .task .tm span,.app.dark:not([data-r=accueil]) .st.a,.app.dark:not([data-r=accueil]) .doc .ic{background:#2a3944;color:#c3ced5}
+.app.dark:not([data-r=accueil]) .task .tm .urg{background:#4a2c22;color:#ffb99d}
+.app.dark:not([data-r=accueil]) .task .tm .who2{background:var(--acc2);color:var(--acc)}
+.app.dark:not([data-r=accueil]) .st.p{background:#463714;color:#ffd58a}
+.app.dark:not([data-r=accueil]) .st.s{background:#1d4232;color:#9be0bd}
+.app.dark:not([data-r=accueil]) .exp .go{color:#9cc1ff}
+.app.dark:not([data-r=accueil]) .ptour-tip{background:var(--card)}
+.app.dark:not([data-r=accueil]) .pin .pl2{color:#14202b}
+/* ---------- ajouts ---------- */
+.pg-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pg-acts .btn{flex:1 1 140px}
+.pg-note{background:var(--acc2);border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.5;margin-bottom:14px}
+.pg-hours{margin-top:6px;line-height:1.5}
+.pg-link{color:var(--acc);font-weight:700;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center;margin-right:14px}
+.doc{flex-wrap:wrap}
+button:focus-visible,a:focus-visible,label:focus-within{outline:3px solid #7fb7b0;outline-offset:2px}
+#print{display:none}
+@media print{html,body{height:auto;background:#fff}.stage{display:none}#print{display:block;font:12pt/1.55 Georgia,serif;color:#000;white-space:pre-wrap}@page{margin:22mm}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="bar">
+    <div class="seg" id="devSeg"><button data-d="mobile" class="on">Mobile</button><button data-d="tablet">Tablette</button><button data-d="desktop">Ordinateur</button></div>
+    <div class="seg" id="stateSeg"><button data-s="0" class="on">Visiteur</button><button data-s="1">Connecté</button></div>
+  </div>
+  <div id="frame" data-dev="mobile">
+    <div id="app" class="app" data-r="accueil">
+      <div id="splash" class="off" hidden><canvas id="spc"></canvas><button id="skip">Passer</button></div>
+
+      <header id="top">
+        <a class="logo" href="#accueil" aria-label="Accueil">
+          <svg width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#2f6f68"/><path d="M9 20c3-7 11-7 14 0" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="16" cy="11" r="2.6" fill="#f3d9c2"/></svg>
+          <span>Pass<i>age</i></span>
+        </a>
+        <span class="sp"></span>
+        <button class="ibtn" id="helpBtn" aria-label="Aide sur cet écran"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5"/><circle cx="12" cy="18" r=".6" fill="currentColor"/></svg></button>
+        <button class="ibtn" id="bellBtn" aria-label="Échéances"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="badge" id="bellN">3</span></button>
+        <button class="ibtn" id="menuBtn" aria-label="Menu"><svg width="22" height="22" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg></button>
+      </header>
+
+      <div class="body">
+      <main id="scr">
+
+<!-- ================= VITRINE ================= -->
+<section data-screen="accueil" style="padding:0;max-width:none">
+  <div class="vh">
+    <a class="logo" href="#accueil"><svg width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#2f6f68"/><path d="M9 20c3-7 11-7 14 0" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="16" cy="11" r="2.6" fill="#f3d9c2"/></svg><span>Pass<i>age</i></span></a>
+    <span class="sp"></span>
+    <nav><a href="#" data-go="v-meth">La méthode</a><a href="#" data-go="v-ba">Le dossier unique</a><a href="#" data-go="v-prix">Tarifs</a><a href="#" data-go="v-faq">Questions</a></nav>
+    <a class="btn acc sm" href="#parcours">Voir <span class="long">&nbsp;le logiciel</span><span class="short" hidden></span></a>
+    <button class="ibtn burg" id="vburg" aria-label="Menu">☰</button>
+  </div>
+
+  <div class="vs hero">
+    <div>
+      <span class="chip">Pour les familles, dès le premier jour</span>
+      <h1 style="margin-top:18px">Vous perdez un proche.<br>On s'occupe<em>du reste, avec vous.</em></h1>
+      <p class="lead">Plus de 20 démarches, des dizaines d'organismes, six mois de délais. Passage les met dans le bon ordre, rédige les courriers et vous dit quoi faire, aujourd'hui.</p>
+      <form class="ask" id="heroForm"><input id="heroIn" placeholder="Prénom et nom de votre proche" aria-label="Prénom et nom"><button class="btn acc" type="submit">Créer mon plan</button></form>
+      <p class="small muted" style="margin-top:12px">Gratuit pour commencer · Vos données restent sur votre appareil</p>
+    </div>
+    <div class="scene" id="scene"></div>
+  </div>
+
+  <div class="vs vsec" id="v-meth">
+    <div class="eyebrow">La méthode</div>
+    <h2 class="big">Cinq gestes, <em class="serif">un seul endroit.</em></h2>
+    <div class="meth">
+      <div id="steps">
+        <div class="step on" data-i="0"><b>01</b><h3>Quelques questions, pas plus</h3><p class="muted">Salarié ou retraité, marié, propriétaire, un véhicule… Deux minutes suffisent pour savoir ce qui vous concerne vraiment.</p></div>
+        <div class="step" data-i="1"><b>02</b><h3>Votre plan, jour par jour</h3><p class="muted">Les démarches rangées en six étapes, de la mairie au notaire, avec les délais à ne pas manquer.</p></div>
+        <div class="step" data-i="2"><b>03</b><h3>Les courriers partent tout seuls</h3><p class="muted">Banque, caisse de retraite, mutuelle, fournisseurs : chaque lettre est pré-remplie, prête à signer et à programmer.</p></div>
+        <div class="step" data-i="3"><b>04</b><h3>La famille partage la charge</h3><p class="muted">Chaque proche voit ce qu'il a à faire. Plus personne ne porte tout seul.</p></div>
+        <div class="step" data-i="4"><b>05</b><h3>Un humain quand il faut</h3><p class="muted">Notaire, avocat, psychologue du deuil : les bons professionnels près de chez vous, au bon moment.</p></div>
+      </div>
+      <div class="stick"><div class="mock" id="mock"><div class="cv" id="mockCv"></div></div></div>
+    </div>
+  </div>
+
+  <div class="vs vsec" id="v-ba">
+    <div class="eyebrow">Le dossier unique</div>
+    <h2 class="big">Des piles de papiers <em class="serif">ou un fil clair.</em></h2>
+    <p class="lead">Glissez pour comparer.</p>
+    <div class="ba" id="ba">
+      <div class="side before" id="baBefore"></div>
+      <div class="side after" id="baAfter"></div>
+      <span class="lab glass" style="left:14px">Avant</span><span class="lab glass" style="right:14px">Avec Passage</span>
+      <div class="knob"></div>
+      <input type="range" min="0" max="100" value="50" aria-label="Comparer avant et après">
+    </div>
+  </div>
+
+  <div class="vs vsec">
+    <div class="eyebrow">Pourquoi ça compte</div>
+    <h2 class="big">Ce que vivent <em class="serif">les familles.</em></h2>
+    <div class="nums">
+      <div class="card num"><strong data-n="647818">0</strong><span class="muted small">décès en France en 2025 (Insee)</span></div>
+      <div class="card num"><strong data-n="23" data-p="+">0</strong><span class="muted small">démarches administratives au minimum</span></div>
+      <div class="card num"><strong data-n="6" data-s=" mois">0</strong><span class="muted small">pour déposer la déclaration de succession</span></div>
+      <div class="card num"><strong data-n="14" data-s="e jour">0</strong><span class="muted small">au plus tard pour les obsèques</span></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Où part le temps des familles</h3>
+      <div id="bars" style="margin-top:14px;display:grid;gap:12px"></div>
+      <p class="small muted" style="margin-top:12px">Répartition indicative des démarches du parcours Passage par étape.</p>
+    </div>
+  </div>
+
+  <div class="vs vsec">
+    <div class="eyebrow">Pour qui</div>
+    <h2 class="big">Votre situation, <em class="serif">votre chemin.</em></h2>
+    <div style="margin-top:20px">
+      <a class="who" href="#parcours">Je dois tout gérer, et vite<span class="ar">→</span></a>
+      <a class="who" href="#courriers">Je dois prévenir les organismes<span class="ar">→</span></a>
+      <a class="who" href="#carte">Je cherche la mairie, le notaire<span class="ar">→</span></a>
+      <a class="who" href="#famille">Nous sommes plusieurs à aider<span class="ar">→</span></a>
+      <a class="who" href="#experts">J'ai besoin de parler à quelqu'un<span class="ar">→</span></a>
+    </div>
+  </div>
+
+  <div class="vs vsec" id="v-prix">
+    <div class="eyebrow">Tarifs</div>
+    <h2 class="big">Un prix par famille, <em class="serif">pas d'abonnement.</em></h2>
+    <div class="price">
+      <div class="card pc"><b>Essentiel</b><div class="amt">0 €</div><span class="muted small">Pour y voir clair</span><ul><li>Plan personnalisé</li><li>Checklist et délais</li><li>Carte des services</li></ul><a class="btn ghost" href="#parcours">Commencer</a></div>
+      <div class="card pc"><b>Dossier</b><div class="amt">149 €</div><span class="muted small">Pour tout faire soi-même</span><ul><li>Tous les courriers pré-remplis</li><li>Envois programmés</li><li>Coffre à documents</li><li>Partage famille</li></ul><a class="btn ghost" href="#courriers">Choisir</a></div>
+      <div class="card pc hi"><b>Accompagné</b><div class="amt">290 €</div><span class="muted small">Le plus choisi</span><ul><li>Tout le Dossier</li><li>Un conseiller dédié</li><li>Suivi des réponses</li><li>Rappels avant chaque délai</li></ul><a class="btn acc" href="#experts">Choisir</a></div>
+      <div class="card pc"><b>Sérénité</b><div class="amt">490 €</div><span class="muted small">On s'occupe de tout</span><ul><li>Tout l'Accompagné</li><li>Démarches faites sur mandat</li><li>Coordination avec le notaire</li></ul><a class="btn ghost" href="#contact">Nous parler</a></div>
+    </div>
+  </div>
+
+  <div class="vs vsec faq" id="v-faq">
+    <div class="eyebrow">Questions</div>
+    <h2 class="big" style="margin-bottom:16px">Ce qu'on nous <em class="serif">demande souvent.</em></h2>
+    <details><summary>Est-ce que Passage remplace le notaire ?</summary><p>Non. Passage organise, rédige et rappelle. Le notaire reste indispensable pour la succession, et nous vous aidons à le trouver et à lui transmettre un dossier complet. Passage donne de l'information, pas de conseil juridique personnalisé.</p></details>
+    <details><summary>Les courriers partent-ils vraiment seuls ?</summary><p>Vous validez chaque courrier. Vous pouvez ensuite le télécharger, l'envoyer vous-même, ou le programmer. Avec la formule Sérénité, nous les envoyons sur mandat signé.</p></details>
+    <details><summary>Où sont mes documents ?</summary><p>Dans cette version, rien ne quitte votre appareil tant que vous ne partagez pas. Les documents d'un défunt sont sensibles, ils sont traités comme tels.</p></details>
+    <details><summary>Je suis pompes funèbres, banque ou assureur.</summary><p>Passage existe en marque blanche pour accompagner vos familles. Écrivez-nous.</p></details>
+  </div>
+
+  <div class="vs vsec" style="text-align:center">
+    <h2 class="big">Vous n'avez pas à <em class="serif">tout porter seul.</em></h2>
+    <p class="lead" style="margin:14px auto 24px">Commencez par une seule chose. Le reste viendra.</p>
+    <a class="btn acc" href="#dossier">Créer le dossier de mon proche</a>
+  </div>
+
+  <footer class="foot" id="contact">
+    <div class="vs" style="padding:0">
+      <div class="logo" style="color:#fff"><span>Pass<i style="color:#8fd1c6">age</i></span></div>
+      <p style="margin-top:14px;line-height:1.7">Téléphone : 01 00 00 00 00 · <a href="mailto:contact@passage.example">contact@passage.example</a><br>Prendre rendez-vous avec un conseiller · Mentions légales · Données personnelles</p>
+      <p class="small" style="margin-top:12px;opacity:.7">Passage fournit de l'information générale sur les démarches. Il ne remplace ni un notaire, ni un avocat. Prototype — coordonnées fictives.</p>
+      <div class="wm">avec vous</div>
+    </div>
+  </footer>
+  <a class="btn acc" id="fab" href="#parcours">Voir le logiciel →</a>
+</section>
+
+<!-- ================= DOSSIER (+) ================= -->
+<section data-screen="dossier" hidden>
+  <div class="eyebrow">Mon dossier</div>
+  <h1 class="t">Parlez-nous de <em>votre proche.</em></h1>
+  <p class="lead">Ces réponses suffisent à construire votre plan. Rien ne quitte votre appareil.</p>
+  <div id="demoNote"></div>
+  <div class="grid g2">
+    <div class="card">
+      <h3 style="margin-bottom:14px">L'essentiel</h3>
+      <div class="grid">
+        <label class="field">Prénom et nom<input id="fNom" autocomplete="off"></label>
+        <label class="field">Date du décès<input type="date" id="fDate"></label>
+        <label class="field">Commune du décès<input id="fVille" placeholder="ex. Versailles"></label>
+        <label class="field">Code postal du domicile<input id="fCp" inputmode="numeric" maxlength="5" placeholder="78000"></label>
+        <label class="field">Vous êtes<select id="fLien"><option>Conjoint</option><option>Enfant</option><option>Frère ou sœur</option><option>Parent</option><option>Autre proche</option></select></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:6px">Sa situation</h3>
+      <p class="small muted" style="margin-bottom:6px">Touchez pour activer. Le plan se met à jour.</p>
+      <div id="flags"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap">
+      <div><h3>Votre plan compte <span id="plCount">0</span> démarches</h3><p class="small muted">Dont <span id="plUrg">0</span> à faire dans les prochains jours.</p></div>
+      <a class="btn acc" href="#parcours">Voir mon plan</a>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PARCOURS ================= -->
+<section data-screen="parcours" hidden>
+  <div class="eyebrow">Le parcours</div>
+  <h1 class="t">Ce qu'il reste <em>à faire.</em></h1>
+  <p class="lead" id="parLead">Une chose après l'autre. Cochez au fur et à mesure.</p>
+  <div class="card row" style="flex-wrap:wrap;gap:20px" id="parTop">
+    <svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" stroke="var(--line)" stroke-width="10" fill="none"/><circle id="ringC" cx="50" cy="50" r="42" stroke="#2f6f68" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .8s"/><text id="ringT" x="50" y="56" text-anchor="middle" font-size="20" font-weight="800" fill="var(--ink)">0%</text></svg>
+    <div style="flex:1;min-width:200px">
+      <h3 id="parName">Dossier d'exemple</h3>
+      <p class="small muted" id="parSub"></p>
+      <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:8px"><a class="btn sm" href="#dossier">Modifier la situation</a><a class="btn sm ghost" href="#famille">Répartir avec la famille</a></div>
+    </div>
+  </div>
+  <div class="filt" style="margin-top:20px" id="filt"><button class="on" data-f="all">Tout</button><button data-f="todo">À faire</button><button data-f="urg">Urgent</button><button data-f="me">Pour moi</button><button data-f="done">Fait</button></div>
+  <div id="phases"></div>
+</section>
+
+<!-- ================= KIT ================= -->
+<section data-screen="kit" hidden>
+  <div class="eyebrow">Le kit complet</div>
+  <h1 class="t">Tout ce qui vous <em>allège la tâche.</em></h1>
+  <p class="lead">Touchez un outil pour voir ce qu'il fait pour vous.</p>
+  <div class="grid g2" id="kitGrid"></div>
+</section>
+
+<!-- ================= COURRIERS ================= -->
+<section data-screen="courriers" hidden>
+  <div class="eyebrow">Courriers &amp; messages</div>
+  <h1 class="t">Les lettres sont <em>déjà écrites.</em></h1>
+  <p class="lead">Chaque organisme reçoit le bon courrier, avec les bonnes pièces. Vous relisez, vous imprimez, vous signez.</p>
+  <div class="filt" id="cTabs"><button class="on" data-c="org">Organismes</button><button data-c="msg">Prévenir les proches</button><button data-c="auto">Rappels d'envoi</button></div>
+  <div id="cOrg" style="margin-top:16px"></div>
+  <div id="cMsg" style="margin-top:16px" hidden></div>
+  <div id="cAuto" style="margin-top:16px" hidden></div>
+</section>
+
+<!-- ================= CARTE ================= -->
+<section data-screen="carte" hidden>
+  <div class="eyebrow">Près de chez vous</div>
+  <h1 class="t">La mairie, le notaire, <em>à deux pas.</em></h1>
+  <p class="lead">Entrez un code postal : on vous montre où aller et quoi y apporter.</p>
+  <form class="ask" id="cpForm" style="margin:0 0 16px"><input id="cpIn" inputmode="numeric" maxlength="5" placeholder="Code postal, ex. 78000" aria-label="Code postal"><button class="btn acc" type="submit">Chercher</button></form>
+  <div id="near"></div>
+  <div class="grid g2" id="mapGrid">
+    <div class="map" id="map"></div>
+    <div id="places"></div>
+  </div>
+  <p class="small muted" id="mapNote" style="margin-top:10px">Plan schématique. « Chercher » ouvre la recherche dans Google Maps.</p>
+</section>
+
+<!-- ================= EXPERTS ================= -->
+<section data-screen="experts" hidden>
+  <div class="eyebrow">Les experts</div>
+  <h1 class="t">Un humain, <em>au bon moment.</em></h1>
+  <p class="lead">Le bon métier pour chaque question, et un message prêt à envoyer.</p>
+  <p class="muted small" style="margin-bottom:10px;font-weight:600">Les métiers</p>
+  <div class="grid g2" id="expGrid"></div>
+</section>
+
+<!-- ================= FAMILLE ================= -->
+<section data-screen="famille" hidden>
+  <div class="eyebrow">La famille</div>
+  <h1 class="t">À plusieurs, <em>c'est plus léger.</em></h1>
+  <p class="lead">Répartissez les démarches, puis envoyez à chacun sa liste.</p>
+  <div id="fam" class="grid g2"></div>
+  <div class="card" style="margin-top:14px">
+    <h3>Inviter un proche</h3>
+    <form id="invForm" class="grid g2" style="margin-top:12px"><label class="field">Prénom<input id="invN" required></label><label class="field">Lien<select id="invL"><option>Enfant</option><option>Conjoint</option><option>Frère ou sœur</option><option>Petit-enfant</option><option>Ami</option></select></label><button class="btn acc" type="submit">Ajouter à la famille</button></form>
+  </div>
+</section>
+
+<!-- ================= COFFRE ================= -->
+<section data-screen="coffre" hidden>
+  <div class="eyebrow">Le coffre</div>
+  <h1 class="t">Les papiers, <em>au même endroit.</em></h1>
+  <p class="lead">Les pièces que les organismes vous demanderont. Elles sont rangées dans ce navigateur, sur cet appareil, et nulle part ailleurs.</p>
+  <div class="card" style="margin-bottom:14px"><div class="row" style="justify-content:space-between"><b>Pièces réunies</b><b id="docN">0 / 0</b></div><div class="prog" style="margin-top:10px"><i id="docP" style="width:0"></i></div></div>
+  <div id="docs"></div>
+</section>
+
+<!-- ================= ESPACE / BO ================= -->
+<section data-screen="bo" hidden>
+  <div class="eyebrow">Mon espace</div>
+  <h1 class="t" id="boT">Bonjour.</h1>
+  <p class="lead" id="boL"></p>
+  <div id="boBody"></div>
+</section>
+
+      </main>
+      <nav id="tabs">
+        <button data-t="accueil"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
+        <button data-t="parcours"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="m8 9 2 2 4-4M8 16h8"/></svg>Parcours</button>
+        <button data-t="dossier" class="plus"><span class="c"><svg width="20" height="20" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Dossier</button>
+        <button data-t="courriers"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Courriers</button>
+        <button data-t="carte"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Près de moi</button>
+        <button data-t="experts"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/></svg>Experts</button>
+      </nav>
+      </div>
+
+      <div id="toast"></div>
+      <div class="pv-sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="print"></div>
+<script>
+{
+/* ======================= Données ======================= */
+const LS={get(k,d){try{const v=localStorage.getItem('passage_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('passage_'+k,JSON.stringify(v))}catch(e){window.PP?.toast('Enregistrement impossible : la mémoire du navigateur est pleine ou bloquée.')}}};
+const today=new Date();today.setHours(0,0,0,0);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); // date locale, pas UTC
+const defDate=new Date(today);defDate.setDate(defDate.getDate()-4);
+let D=LS.get('dossier',{demo:true,nom:'Jean Martin',date:iso(defDate),ville:'Versailles',cp:'78000',lien:'Enfant',
+  flags:{salarie:false,retraite:true,independant:false,marie:true,proprio:true,locataire:false,vehicule:true,enfantsMin:false,assuVie:true,contratObs:false}});
+if(D.demo===undefined)D.demo=D.nom==='Jean Martin';
+let me=LS.get('me',{nom:'',adr:'',tel:''}), letters=LS.get('letters',{}), sent=LS.get('sent',{}), dark=LS.get('dark',false);
+let done=LS.get('done',{}), assign=LS.get('assign',{}), sched=LS.get('sched',{}), docsOk=LS.get('docs',{});
+let fam=LS.get('fam',[{n:'Vous',l:D.lien,c:'#2f6f68'},{n:'Claire',l:'Sœur',c:'#c4835a'},{n:'Thomas',l:'Frère',c:'#5b7fc4'}]);
+const save=()=>{LS.set('dossier',D);LS.set('done',done);LS.set('assign',assign);LS.set('sched',sched);LS.set('docs',docsOk);LS.set('fam',fam);LS.set('me',me);LS.set('letters',letters);LS.set('sent',sent)};
+
+const FLAGS=[['salarie','Était salarié'],['retraite','Était retraité'],['independant','Était indépendant ou chef d\'entreprise'],['marie','Était marié ou pacsé'],['proprio','Était propriétaire de son logement'],['locataire','Était locataire'],['vehicule','Avait un véhicule'],['enfantsMin','Laisse des enfants mineurs'],['assuVie','Avait peut-être une assurance-vie'],['contratObs','Avait un contrat obsèques']];
+
+const PH=[
+ {n:'Les premières 24 heures',w:'Jour J',from:0,to:1},
+ {n:'Les obsèques',w:'J+1 à J+14',from:1,to:14},
+ {n:'Le premier mois',w:'Mois 1',from:7,to:30},
+ {n:'La vie quotidienne',w:'Mois 1 à 3',from:15,to:90},
+ {n:'La succession',w:'Mois 1 à 6',from:30,to:180},
+ {n:'Après six mois',w:'Clôture',from:180,to:365}];
+// [id, phase, titre, détail, où/qui, échéance (jours après décès), condition, courrier]
+const TK=[
+ ['constat',0,'Faire établir le certificat de décès','Un médecin constate le décès. À l\'hôpital ou en EHPAD, c\'est fait sur place.','Médecin',1],
+ ['mairie',0,'Déclarer le décès à la mairie','Dans les 24 h, à la mairie du lieu du décès. Les pompes funèbres le font souvent pour vous.','Mairie',1,null,null,'carte'],
+ ['actes',0,'Demander une dizaine d\'actes de décès','Gratuits. Chaque organisme en demandera un : prenez-en large.','Mairie',2,null,null,'carte'],
+ ['volontes',0,'Chercher ses dernières volontés','Don du corps, crémation, testament : regardez dans ses papiers et demandez au notaire.','Famille',1],
+ ['pf',1,'Choisir les pompes funèbres','Demandez au moins deux devis détaillés. Vous êtes libre de votre choix.','Pompes funèbres',2,null,null,'experts'],
+ ['obsContrat',1,'Activer le contrat obsèques','Contactez l\'assureur avec l\'acte de décès : il finance tout ou partie des obsèques.','Assureur',3,'contratObs','assureur'],
+ ['ceremonie',1,'Organiser la cérémonie','Lieu, date, musique, textes. L\'inhumation ou la crémation a lieu au plus tard au 14e jour.','Famille',10],
+ ['avis',1,'Prévenir l\'entourage','Message aux proches, avis de décès, faire-part.','Famille',3,null,'msg'],
+ ['frais',1,'Faire payer les obsèques par sa banque','La banque peut régler la facture des obsèques sur ses comptes, dans la limite d\'un plafond.','Banque',14,null,'banque'],
+ ['employeur',2,'Prévenir son employeur','Salaire dû, congés, éventuelle prévoyance d\'entreprise.','Employeur',7,'salarie','employeur'],
+ ['banques',2,'Informer ses banques','Les comptes personnels sont bloqués, le compte joint continue de fonctionner.','Banque',15,null,'banque'],
+ ['cpam',2,'Informer l\'Assurance maladie','Et demander le capital décès si votre proche était salarié.','CPAM',30,null,'cpam'],
+ ['mutuelle',2,'Résilier ou transférer la mutuelle','Certaines mutuelles versent une allocation obsèques.','Mutuelle',30,null,'mutuelle'],
+ ['retraite',2,'Prévenir les caisses de retraite','Une seule déclaration en ligne prévient toutes les caisses.','Caisses de retraite',30,'retraite','retraite'],
+ ['reversion',2,'Demander la pension de réversion','Pour le conjoint survivant marié, sous conditions.','Caisses de retraite',60,'marie','reversion'],
+ ['caf',2,'Prévenir la CAF','Si des prestations étaient versées au foyer.','CAF',30,null,'caf'],
+ ['agira',2,'Rechercher les assurances-vie','Une demande à l\'Agira suffit pour savoir s\'il existe un contrat.','Agira',30,'assuVie','agira'],
+ ['tutelle',2,'Organiser la protection des enfants','Le juge des tutelles peut être saisi pour les enfants mineurs.','Tribunal',30,'enfantsMin'],
+ ['bail',3,'Prévenir le bailleur','Le bail prend fin ou est transféré au conjoint ou au cohabitant.','Bailleur',30,'locataire','bailleur'],
+ ['energie',3,'Transférer l\'électricité et le gaz','Changer de titulaire ou résilier.','Fournisseurs',45,null,'energie'],
+ ['tel',3,'Résilier téléphone et internet','Sans frais sur présentation de l\'acte de décès.','Opérateur',45,null,'operateur'],
+ ['abos',3,'Arrêter les abonnements','Presse, streaming, salle de sport, prélèvements divers.','Divers',60,null,'abo'],
+ ['auto',3,'Changer la carte grise du véhicule','À faire avant de vendre ou de céder le véhicule. Prévenir l\'assureur auto.','ANTS',90,'vehicule','auto'],
+ ['poste',3,'Faire suivre le courrier','Un contrat de réexpédition évite de perdre des lettres importantes.','La Poste',30,null,'poste'],
+ ['numerique',3,'Fermer ou mémorialiser ses comptes en ligne','Messagerie, réseaux sociaux, comptes d\'achat.','En ligne',90],
+ ['pro',3,'Gérer son activité professionnelle','Radiation, URSSAF, comptable, clients en cours.','URSSAF',60,'independant','urssaf'],
+ ['notaire',4,'Choisir un notaire','Obligatoire s\'il y a un bien immobilier, une donation ou un testament.','Notaire',30,null,'notaire','experts'],
+ ['notoriete',4,'Faire établir l\'acte de notoriété','Il prouve qui sont les héritiers. Indispensable pour débloquer les comptes.','Notaire',60],
+ ['option',4,'Choisir d\'accepter ou non la succession','Accepter, accepter à concurrence de l\'actif net, ou renoncer. Faites-vous conseiller.','Notaire',120],
+ ['impots',4,'Déclarer ses derniers revenus','L\'année suivant le décès, avec la déclaration habituelle.','Impôts',150,null,'impots'],
+ ['succession',4,'Déposer la déclaration de succession','Dans les 6 mois du décès en France. Des intérêts de retard courent ensuite.','Impôts / Notaire',180],
+ ['partage',5,'Partager les biens','À l\'amiable ou devant notaire.','Notaire',300],
+ ['immo',5,'Vendre ou attribuer le logement','Attestation immobilière du notaire, puis vente ou maintien.','Notaire',365,'proprio'],
+ ['cloture',5,'Clôturer les derniers comptes','Fermeture des comptes et archivage du dossier.','Banque',365]];
+
+const ORG={
+ banque:['Banque','🏦','#e7eef8','Notification du décès et demande de blocage des comptes personnels'],
+ employeur:['Employeur','💼','#f3ecdf','Notification du décès de votre salarié'],
+ cpam:['Assurance maladie','⚕️','#e4f1ec','Notification du décès et demande de capital décès'],
+ mutuelle:['Mutuelle','🩺','#e9f0f6','Résiliation du contrat et demande d\'allocation obsèques'],
+ retraite:['Caisses de retraite','📮','#f1e8ef','Notification du décès d\'un retraité'],
+ reversion:['Réversion','🤝','#efeae0','Demande de pension de réversion'],
+ caf:['CAF','👪','#e8f2f4','Notification du décès'],
+ agira:['Agira','🔎','#f4efe4','Recherche de contrats d\'assurance-vie'],
+ assureur:['Assureur obsèques','🕊️','#eef0f6','Mise en œuvre du contrat obsèques'],
+ bailleur:['Bailleur','🏠','#f3ece4','Notification du décès du locataire'],
+ energie:['Électricité et gaz','💡','#fbf2dc','Changement de titulaire ou résiliation'],
+ operateur:['Téléphone et internet','📱','#e7eef8','Résiliation sans frais pour cause de décès'],
+ abo:['Abonnements','🧾','#f1eee8','Résiliation pour cause de décès'],
+ auto:['Assurance auto','🚗','#e9f0f6','Notification du décès de l\'assuré'],
+ poste:['La Poste','✉️','#fbf2dc','Demande de réexpédition du courrier'],
+ urssaf:['URSSAF','📊','#e8f2f4','Cessation d\'activité pour cause de décès'],
+ notaire:['Notaire','⚖️','#efeae0','Demande d\'ouverture de la succession'],
+ impots:['Impôts','🏛️','#e4f1ec','Notification du décès au service des impôts']};
+
+const EXP=[
+ ['Notaire','Ouvre la succession, établit l\'acte de notoriété.','⚖️','linear-gradient(135deg,#5b8def,#3567c9)'],
+ ['Avocat en droit des successions','Quand la famille n\'est pas d\'accord, ou qu\'il y a une question délicate.','🏛️','linear-gradient(135deg,#7c6cf0,#5a49d6)'],
+ ['Pompes funèbres','Organisation des obsèques, devis comparés.','🕊️','linear-gradient(135deg,#8a96a3,#5f6b77)'],
+ ['Psychologue du deuil','Un espace pour vous, pendant que le reste avance.','💬','linear-gradient(135deg,#e68fa5,#c9647f)'],
+ ['Conseiller en gestion de patrimoine','Placements, assurance-vie, réorganisation du budget.','€','linear-gradient(135deg,#f2a94a,#e08a1e)'],
+ ['Généalogiste successoral','Quand il faut retrouver des héritiers.','🌳','linear-gradient(135deg,#6cc28a,#3f9e62)'],
+ ['Assistante sociale','Aides, logement, situation difficile du conjoint.','🤝','linear-gradient(135deg,#4fb6c9,#2b8fa3)'],
+ ['Agent immobilier','Estimer, vendre ou louer le logement du défunt.','🏠','linear-gradient(135deg,#c48a5a,#a16a3c)']];
+
+const DOCS=[['Acte de décès','Mairie'],['Livret de famille','Famille'],['Pièce d\'identité du défunt','Famille'],['Votre pièce d\'identité','Vous'],['RIB du défunt','Banque'],['Dernier avis d\'imposition','Impôts'],['Numéro de sécurité sociale','Carte Vitale'],['Facture des obsèques','Pompes funèbres'],['Contrat de mariage ou de Pacs','Notaire'],['Titre de propriété','Notaire'],['Carte grise','Véhicule'],['Contrats d\'assurance','Assureurs']];
+
+/* ======================= Utilitaires ======================= */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const app=$('#app'), scr=$('#scr');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tt;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+function sheet(html){stopTour?.();$('#sheetIn').innerHTML='<div class="grab"></div>'+html;$('#sheet').classList.add('on')}
+function closeSheet(){$('#sheet').classList.remove('on')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('[data-close]'))closeSheet()});
+const ddate=()=>{const d=new Date(D.date+'T00:00');return isNaN(d)?today:d};
+const fmt=d=>d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
+const dueOf=t=>{const d=new Date(ddate());d.setDate(d.getDate()+t[5]);return d};
+const daysLeft=t=>Math.round((dueOf(t)-today)/864e5);
+const active=()=>TK.filter(t=>!t[6]||D.flags[t[6]]);
+const first=()=>(D.nom||'votre proche').split(' ')[0];
+let logged=LS.get('logged',false);
+
+/* ======================= Navigation ======================= */
+const SCREENS=$$('section[data-screen]').map(s=>s.dataset.screen);
+let cur=(location.hash||'#accueil').slice(1);
+function go(h){cur=h.replace('#','');try{if(location.hash!=='#'+cur)history.replaceState(null,'','#'+cur)}catch(e){}route()}
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.dataset.go)return;const h=a.getAttribute('href');if(h.length<2)return;e.preventDefault();go(h);if(a.hasAttribute('data-close'))closeSheet()},true);
+function route(){
+  let r=cur||'accueil';
+  if(r==='skip'){endSplash();r='accueil'}
+  if(r==='compte')r='bo';
+  const toContact=r==='contact';
+  if(!SCREENS.includes(r)){r='accueil'}
+  $$('section[data-screen]').forEach(s=>s.hidden=s.dataset.screen!==r);
+  app.dataset.r=r;scr.scrollTop=0;
+  $$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===r));
+  render(r);
+  if(toContact)scr.scrollTop=$('#contact').offsetTop;
+  if(r==='accueil')stopTour?.();else maybeTour();
+}
+window.addEventListener('hashchange',()=>{cur=location.hash.slice(1);route()});
+$$('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+function render(r){({dossier:rDossier,parcours:rParcours,kit:rKit,courriers:rCourriers,carte:rCarte,experts:rExperts,famille:rFam,coffre:rCoffre,bo:rBo,accueil:()=>{}})[r]?.()}
+
+/* Aperçu */
+$$('#devSeg button').forEach(b=>b.onclick=()=>{$$('#devSeg button').forEach(x=>x.classList.toggle('on',x===b));$('#frame').dataset.dev=b.dataset.d;setTimeout(fitMock,400)});
+function setLogged(v){logged=v;LS.set('logged',v);$$('#stateSeg button').forEach(x=>x.classList.toggle('on',x.dataset.s==(v?1:0)));renderNav();render(app.dataset.r)}
+$$('#stateSeg button').forEach(b=>b.onclick=()=>{setLogged(b.dataset.s==='1');if(app.dataset.r!=='accueil')toast(logged?'Vous êtes connecté : votre espace est ouvert.':'Mode visiteur : vous voyez un dossier d\'exemple.')});
+function renderNav(){const n=active().filter(t=>!done[t[0]]&&daysLeft(t)<=7).length;$('#bellN').textContent=n;$('#bellN').style.display=n?'grid':'none'}
+
+/* Menu */
+$('#menuBtn').onclick=()=>sheet(`<h2 style="margin-bottom:8px">Menu</h2>
+ ${[['bo','👤',logged?'Mon espace':'Se connecter'],['kit','🧰','Le kit complet'],['famille','👪','La famille'],['coffre','🗂️','Le coffre à documents'],['dossier','✏️','Ma situation'],['accueil','🌿','Retour au site']].map(([h,i,l])=>`<a class="lnk" href="#${h}" data-close>${i}&nbsp; ${l}</a>`).join('')}
+ <button class="lnk" data-close id="mTour">✨&nbsp; Revoir la visite guidée</button>
+ <button class="lnk" id="mReset">↺&nbsp; Tout effacer de cet appareil</button>`);
+document.addEventListener('click',e=>{
+  if(e.target.id==='mTour'){setTimeout(()=>tour(TOURS.main),300)}
+  if(e.target.id==='mReset')sheet(`<h2>Tout effacer ?</h2><p class="muted" style="margin:10px 0 16px;line-height:1.6">Le dossier, les courriers, la répartition et les pièces du coffre seront supprimés de cet appareil. C'est définitif. Enregistrez une copie avant si vous en avez besoin.</p><div class="pg-acts"><button class="btn ghost" data-export>Enregistrer une copie</button><button class="btn" id="mWipe">Tout effacer</button></div><button class="btn ghost" data-close style="width:100%;margin-top:8px">Annuler</button>`);
+  if(e.target.id==='mWipe')vault.clear().catch(()=>{}).then(()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('passage_')).forEach(k=>localStorage.removeItem(k))}catch(_){}go('accueil');location.reload()})
+});
+$('#bellBtn').onclick=()=>{const l=active().filter(t=>!done[t[0]]).sort((a,b)=>a[5]-b[5]).slice(0,5);
+ sheet(`<h2>Prochaines échéances</h2><p class="muted small" style="margin:4px 0 14px">${D.date?`Calculées à partir du ${fmt(ddate())}.`:'Indiquez la date du décès dans le dossier pour des échéances justes.'}</p>${l.map(taskHTML).join('')}<a class="btn acc" style="width:100%;margin-top:8px" href="#parcours" data-close>Tout le parcours</a><button class="btn ghost" style="width:100%;margin-top:8px" data-ics>Ajouter les échéances à mon calendrier</button>`)};
+$('#vburg').onclick=()=>sheet(`<h2 style="margin-bottom:8px">Passage</h2>${[['v-meth','La méthode'],['v-ba','Le dossier unique'],['v-prix','Tarifs'],['v-faq','Questions']].map(([i,l])=>`<button class="lnk" data-close data-go="${i}">${l}</button>`).join('')}<a class="btn acc" style="width:100%;margin-top:14px" href="#parcours" data-close>Voir le logiciel</a>`);
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();const el=document.getElementById(g.dataset.go);if(el)scr.scrollTo({top:el.offsetTop-70,behavior:'smooth'})}});
+
+/* ======================= Dossier ======================= */
+const EX_FAM=f=>(f.n==='Claire'&&f.l==='Sœur')||(f.n==='Thomas'&&f.l==='Frère');
+function leaveDemo(){ // on quitte l'exemple : ses proches et ses coches ne doivent pas se mêler au vrai dossier
+ if(!D.demo)return;D.demo=false;fam=fam.filter(f=>!EX_FAM(f));
+ Object.keys(assign).forEach(k=>{if(!fam.some(f=>f.n===assign[k]))delete assign[k]});done={};sched={};letters={};sent={}}
+function newDossier(nom){leaveDemo();D={demo:false,nom:nom||'',date:'',ville:'',cp:'',lien:'Enfant',flags:Object.fromEntries(FLAGS.map(f=>[f[0],false]))};fam[0].l=D.lien;save();renderNav()}
+function demoNote(){$('#demoNote').innerHTML=D.demo?`<div class="pg-note"><b>Ceci est un dossier d'exemple.</b><br>Commencez le vôtre avec une page vierge.<div class="pg-acts"><button class="btn acc sm" id="newD">Commencer mon dossier</button></div></div>`:'';if($('#newD'))$('#newD').onclick=()=>{newDossier();rDossier();$('#fNom').focus();toast('Page vierge. Vos réponses s\'enregistrent au fur et à mesure.')}}
+function rDossier(){
+ demoNote();
+ $('#fNom').value=D.nom;$('#fDate').value=D.date;$('#fVille').value=D.ville;$('#fCp').value=D.cp;$('#fLien').value=D.lien;
+ $('#flags').innerHTML=FLAGS.map(([k,l])=>`<button class="tgl" style="width:100%;text-align:left" data-k="${k}">${l}<span class="sw ${D.flags[k]?'on':''}"></span></button>`).join('');
+ cnt();
+}
+function cnt(){const a=active();$('#plCount').textContent=a.length;$('#plUrg').textContent=a.filter(t=>!done[t[0]]&&daysLeft(t)<=7).length}
+$('#flags').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;D.flags[b.dataset.k]=!D.flags[b.dataset.k];b.querySelector('.sw').classList.toggle('on');save();cnt();renderNav()});
+['fNom','fDate','fVille','fCp','fLien'].forEach(id=>$('#'+id).addEventListener('input',e=>{const k={fNom:'nom',fDate:'date',fVille:'ville',fCp:'cp',fLien:'lien'}[id];if(k==='nom'&&D.demo){leaveDemo();demoNote()}D[k]=e.target.value;if(k==='lien')fam[0].l=D.lien;save();cnt();renderNav()}));
+
+/* ======================= Parcours ======================= */
+let filt='all';
+function taskHTML(t){
+ const dl=daysLeft(t),isD=!!done[t[0]],a=assign[t[0]];
+ const when=isD?'Fait':dl<0?`En retard de ${-dl} j`:dl===0?"Aujourd'hui":dl<=7?`Dans ${dl} j`:`Avant le ${fmt(dueOf(t))}`;
+ const urg=!isD&&dl<=7;
+ return `<div class="task ${isD?'done':''}" data-id="${t[0]}">
+  <button class="ck" data-ck="${t[0]}" aria-label="Marquer comme fait">${isD?'✓':''}</button>
+  <div style="flex:1;min-width:0"><div class="tt">${t[2]}</div><div class="td">${t[3]}</div>
+  <div class="tm"><span class="${urg?'urg':''}">${when}</span><span>${t[4]}</span>${a?`<span class="who2">${esc(a)}</span>`:''}
+  ${t[7]?`<button class="chip" data-letter="${t[7]}" style="border:0">✉ Courrier prêt</button>`:''}
+  ${t[8]?`<a class="chip" href="#${t[8]}" style="text-decoration:none">${t[8]==='carte'?'📍 Où aller':'👤 Trouver'}</a>`:''}</div></div>
+  <button class="ibtn tact" data-as="${t[0]}" aria-label="Confier à un proche">👤</button></div>`;
+}
+function rParcours(){
+ const a=active(),n=a.filter(t=>done[t[0]]).length,p=Math.round(n/a.length*100)||0;
+ $('#ringC').style.strokeDashoffset=264-264*p/100;$('#ringT').textContent=p+'%';
+ $('#parName').textContent=(D.demo?'Exemple : dossier de ':'Dossier de ')+(D.nom||'votre proche');
+ const j=Math.round((today-ddate())/864e5);
+ $('#parSub').textContent=`${D.date?`Décès le ${fmt(ddate())}${D.ville?' à '+D.ville:''} · J+${Math.max(0,j)}`:'Date du décès à renseigner'} · ${n} démarche${n>1?'s':''} sur ${a.length} faite${n>1?'s':''}`;
+ $('#parLead').textContent=!D.demo?`Une chose après l'autre. Vous n'avez pas à tout faire aujourd'hui.`:`Voici à quoi ressemble un plan. Créez le vôtre en deux minutes.`;
+ $('#phases').innerHTML=PH.map((ph,i)=>{
+  let l=a.filter(t=>t[1]===i);
+  if(filt==='todo')l=l.filter(t=>!done[t[0]]);
+  if(filt==='done')l=l.filter(t=>done[t[0]]);
+  if(filt==='urg')l=l.filter(t=>!done[t[0]]&&daysLeft(t)<=7);
+  if(filt==='me')l=l.filter(t=>!assign[t[0]]||assign[t[0]]==='Vous');
+  if(!l.length)return'';
+  const tot=a.filter(t=>t[1]===i),dn=tot.filter(t=>done[t[0]]).length;
+  return `<div class="phase"><div class="phase-h"><span class="pn">${i+1}</span><div style="flex:1"><h3>${ph.n}</h3><div class="pp">${ph.w} · ${dn}/${tot.length}</div></div></div>${l.map(taskHTML).join('')}</div>`}).join('')||'<p class="muted" style="margin-top:20px">Rien ici pour l\'instant.</p>';
+}
+$('#filt').onclick=e=>{const b=e.target.closest('button');if(!b)return;filt=b.dataset.f;$$('#filt button').forEach(x=>x.classList.toggle('on',x===b));rParcours()};
+document.addEventListener('click',e=>{
+ const c=e.target.closest('[data-ck]');
+ if(c){const id=c.dataset.ck;done[id]=!done[id];save();renderNav();if(app.dataset.r==='parcours')rParcours();else{c.closest('.task').outerHTML=taskHTML(TK.find(t=>t[0]===id))}if(done[id])toast('Une de moins. Bravo.');return}
+ const as=e.target.closest('[data-as]');
+ if(as){const id=as.dataset.as;sheet(`<h2>Qui s'en occupe ?</h2><p class="muted small" style="margin:4px 0 14px">${TK.find(t=>t[0]===id)[2]}</p>${fam.map(f=>`<button class="lnk" style="display:flex;gap:12px;align-items:center;width:100%;padding:12px 0;border-bottom:1px solid var(--line);font-weight:700" data-pick="${id}|${esc(f.n)}"><span class="ava" style="background:${f.c}">${esc(f.n[0])}</span>${esc(f.n)} <span class="muted small">${esc(f.l)}</span></button>`).join('')}<a class="btn ghost" style="width:100%;margin-top:14px" href="#famille" data-close>Inviter quelqu'un</a>`);return}
+ const pk=e.target.closest('[data-pick]');
+ if(pk){const[id,n]=pk.dataset.pick.split('|');assign[id]=n;save();closeSheet();rParcours();toast(n==='Vous'?'C\'est noté, pour vous.':`Confié à ${n}. Envoyez-lui sa liste depuis « La famille ».`);return}
+ const lt=e.target.closest('[data-letter]');
+ if(lt){e.preventDefault();lt.dataset.letter==='msg'?(go('courriers'),setTimeout(()=>cTab('msg'),50)):openLetter(lt.dataset.letter)}
+});
+
+/* ======================= Kit ======================= */
+const KIT=[
+ ['parcours','Le plan pas à pas','Les démarches dans le bon ordre, avec les délais.','linear-gradient(160deg,#2f6f68,#173f3b)','passage.fr/plan-de-'+'votre-proche'],
+ ['courriers','Les courriers pré-remplis','Banque, retraite, mutuelle : prêts à signer.','linear-gradient(160deg,#c4835a,#7a4a2c)'],
+ ['carte','Près de chez vous','Mairie, notaire, CPAM, impôts : où aller.','linear-gradient(160deg,#5b7fc4,#2b4680)'],
+ ['famille','La famille réunie','Chacun ses tâches, tout le monde informé.','linear-gradient(160deg,#8a6cc9,#4f3a87)'],
+ ['coffre','Le coffre à documents','Les pièces jointes une fois pour toutes.','linear-gradient(160deg,#4f6070,#232f3a)'],
+ ['experts','Les experts','Un professionnel quand vous en avez besoin.','linear-gradient(160deg,#d0798d,#8a3e52)']];
+function rKit(){$('#kitGrid').innerHTML=KIT.map((k,i)=>`<a class="kc" href="#${k[0]}" style="background:${k[3]};text-decoration:none">${art(i)}${k[4]?`<span class="gtag glass"><span class="dot"></span>${k[4]}</span>`:''}<span class="pl">+</span><h3>${k[1]}</h3><p>${k[2]}</p></a>`).join('')}
+function art(i){ // petites illustrations en SVG à la place des photos
+ const s=[`<circle cx="260" cy="60" r="70" fill="rgba(255,255,255,.08)"/><rect x="40" y="40" width="180" height="16" rx="8" fill="rgba(255,255,255,.25)"/><rect x="40" y="70" width="130" height="16" rx="8" fill="rgba(255,255,255,.15)"/><rect x="40" y="100" width="150" height="16" rx="8" fill="rgba(255,255,255,.15)"/>`,
+ `<rect x="150" y="20" width="130" height="90" rx="10" fill="rgba(255,255,255,.2)" transform="rotate(8 215 65)"/><rect x="130" y="30" width="130" height="90" rx="10" fill="rgba(255,255,255,.3)"/><path d="m130 30 65 45 65-45" stroke="rgba(255,255,255,.6)" stroke-width="3" fill="none"/>`,
+ `<path d="M0 80Q80 40 160 90T320 70" stroke="rgba(255,255,255,.2)" stroke-width="18" fill="none"/><circle cx="200" cy="60" r="16" fill="#fff" opacity=".8"/><circle cx="90" cy="90" r="10" fill="#fff" opacity=".5"/>`,
+ `<circle cx="160" cy="60" r="26" fill="rgba(255,255,255,.35)"/><circle cx="215" cy="70" r="20" fill="rgba(255,255,255,.25)"/><circle cx="110" cy="72" r="20" fill="rgba(255,255,255,.25)"/>`,
+ `<rect x="190" y="20" width="80" height="100" rx="10" fill="rgba(255,255,255,.25)"/><rect x="170" y="35" width="80" height="100" rx="10" fill="rgba(255,255,255,.35)"/>`,
+ `<circle cx="230" cy="60" r="34" fill="rgba(255,255,255,.3)"/><path d="M180 140a50 50 0 0 1 100 0" fill="rgba(255,255,255,.2)"/>`][i%6];
+ return `<svg viewBox="0 0 320 160" preserveAspectRatio="xMidYMin slice" style="position:absolute;inset:0;width:100%;height:100%">${s}</svg>`}
+
+/* ======================= Courriers ======================= */
+function letterText(k){
+ const o=ORG[k],ville=D.ville||'[ville]',dt=D.date?fmt(ddate())+' '+ddate().getFullYear():'[date du décès]',L=letters[k]||{},nom=D.nom||'[nom du défunt]';
+ const extra={banque:'Je vous remercie de bien vouloir procéder au blocage de ses comptes personnels, de m\'indiquer leur solde au jour du décès, et de me préciser la liste des contrats détenus. Je vous informe que la facture des obsèques vous sera adressée pour règlement sur ses comptes.',
+  cpam:'Je vous remercie de bien vouloir procéder à la clôture de son dossier et de m\'indiquer si un capital décès peut être versé à ses ayants droit.',
+  retraite:'Je vous remercie de bien vouloir cesser le versement de sa pension et de m\'indiquer, le cas échéant, les sommes restant dues.',
+  reversion:'En ma qualité de conjoint survivant marié, je sollicite le bénéfice de la pension de réversion. Je vous remercie de m\'adresser le dossier de demande.',
+  agira:'Je vous remercie de bien vouloir rechercher si la personne décédée était souscriptrice d\'un ou plusieurs contrats d\'assurance-vie dont je pourrais être bénéficiaire.',
+  notaire:'Je souhaite vous confier le règlement de sa succession et vous remercie de m\'indiquer les pièces à vous transmettre ainsi qu\'une date de rendez-vous.'}[k]||'Je vous remercie de bien vouloir prendre en compte ce décès, de mettre fin aux contrats en cours à son nom et de m\'adresser, le cas échéant, le solde de tout compte.';
+ return `${me.nom||'[Votre nom]'}
+${me.adr||'[Votre adresse]'}${me.tel?'\n'+me.tel:''}
+
+${o[0]}
+${L.adr||'[Adresse de l\'organisme]'}
+
+Le ${today.toLocaleDateString('fr-FR')}
+
+Objet : ${o[3]}
+Références : ${L.ref||'[numéro de client / d\'allocataire]'}
+
+Madame, Monsieur,
+
+J'ai le regret de vous informer du décès de ${nom}, survenu le ${dt} à ${ville}.
+
+${extra}
+
+Vous trouverez ci-joint une copie de l'acte de décès${k==='banque'||k==='notaire'?' et une copie du livret de famille':''}.
+
+Je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.
+
+${me.nom||'[Votre nom et signature]'}`;
+}
+const PHOLD={nom:'[Votre nom]',madr:'[Votre adresse]',adr:"[Adresse de l'organisme]",ref:"[numéro de client / d'allocataire]"};
+function openLetter(k){
+ const L=letters[k]=letters[k]||{},s=sched[k],txt=()=>L.txt||letterText(k);
+ sheet(`<div class="row" style="margin-bottom:14px"><span class="ic" style="width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:${ORG[k][2]};font-size:20px">${ORG[k][1]}</span><div><h2>${ORG[k][0]}</h2><p class="small muted">${ORG[k][3]}</p></div></div>
+ ${k==='reversion'?'<div class="pg-note">Cette lettre doit être signée par le conjoint survivant marié. Le Pacs et le concubinage n\'ouvrent pas droit à la réversion.</div>':''}
+ <details class="card" style="margin-bottom:14px" ${me.nom&&me.adr?'':'open'}><summary style="font-weight:700;cursor:pointer;min-height:30px">Vos informations et celles de l'organisme</summary><div class="grid g2" style="margin-top:12px">
+ <label class="field">Votre nom<input data-lf="nom" autocomplete="name" value="${esc(me.nom)}"></label><label class="field">Votre adresse<input data-lf="madr" autocomplete="street-address" value="${esc(me.adr)}"></label>
+ <label class="field">Adresse de l'organisme<input data-lf="adr" value="${esc(L.adr||'')}"></label><label class="field">Numéro de client ou d'allocataire<input data-lf="ref" value="${esc(L.ref||'')}"></label></div></details>
+ <div class="letter" id="ltxt" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Texte du courrier">${esc(txt())}</div>
+ <p class="small muted" style="margin:8px 0 0">Touchez le texte pour le modifier : c'est enregistré tout seul. <span id="lMiss"></span></p>
+ <button class="pg-link" id="lReset" ${L.txt?'':'hidden'}>Revenir au texte d'origine</button>
+ <div class="pg-acts"><button class="btn acc" id="lPrint">Imprimer ou PDF</button><button class="btn ghost" id="lCopy">Copier</button></div>
+ <div class="card" style="margin-top:14px"><button class="tgl" style="width:100%" id="lSent">Je l'ai envoyé<span class="sw ${sent[k]?'on':''}"></span></button>
+ <button class="tgl" style="width:100%;border:0" id="lAuto">Me rappeler de l'envoyer<span class="sw ${s?'on':''}"></span></button>
+ <label class="field" style="margin-top:8px">Date du rappel<input type="date" id="lDate" value="${esc(s||iso(today))}"></label>
+ <button class="btn ghost" style="width:100%;margin-top:10px" id="lIcs" ${s?'':'hidden'}>Ajouter ce rappel à mon calendrier</button>
+ <p class="small muted" style="margin-top:8px">Passage n'envoie rien à votre place : imprimez, signez, postez. Pour une résiliation, préférez le recommandé.</p></div>`);
+ const box=$('#ltxt'),miss=()=>{const n=(box.innerText.match(/\[[^\]]+\]/g)||[]).length;$('#lMiss').textContent=n?`Il reste ${n} élément${n>1?'s':''} entre crochets à compléter.`:'Tout est complété.'};
+ const put=()=>{box.textContent=txt();$('#lReset').hidden=!L.txt;miss()};miss();
+ box.oninput=()=>{L.txt=box.innerText;save();$('#lReset').hidden=false;miss()};
+ box.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))});
+ $$('[data-lf]').forEach(i=>i.onchange=()=>{const f=i.dataset.lf,v=i.value.trim(),old=f==='nom'?me.nom:f==='madr'?me.adr:L[f];
+  if(f==='nom')me.nom=v;else if(f==='madr')me.adr=v;else L[f]=v;
+  if(L.txt){ // texte retouché à la main : on ne remplace que le champ concerné
+   if(f==='nom'&&!old)L.txt=L.txt.split('[Votre nom et signature]').join(v||'[Votre nom et signature]');
+   L.txt=L.txt.split(old||PHOLD[f]).join(v||PHOLD[f])}
+  save();put()});
+ $('#lReset').onclick=()=>{delete L.txt;save();put();toast('Texte d\'origine rétabli.')};
+ $('#lPrint').onclick=()=>{$('#print').textContent=box.innerText;window.print()};
+ $('#lCopy').onclick=()=>copy(box.innerText,'Courrier copié.');
+ const ref=()=>{if(app.dataset.r==='courriers')rCourriers()};
+ const sync=()=>{save();$('#lAuto .sw').classList.toggle('on',!!sched[k]);$('#lSent .sw').classList.toggle('on',!!sent[k]);$('#lIcs').hidden=!sched[k];ref()};
+ $('#lSent').onclick=()=>{if(sent[k])delete sent[k];else{sent[k]=iso(today);delete sched[k]}sync();toast(sent[k]?'Noté comme envoyé aujourd\'hui.':'Remis dans les courriers à envoyer.')};
+ $('#lAuto').onclick=()=>{if(sched[k])delete sched[k];else{sched[k]=$('#lDate').value||iso(today);delete sent[k]}sync();toast(sched[k]?`Rappel noté pour le ${fmt(new Date(sched[k]+'T00:00'))}.`:'Rappel retiré.')};
+ $('#lDate').onchange=e=>{if(sched[k]&&e.target.value){sched[k]=e.target.value;sync()}};
+ $('#lIcs').onclick=()=>ics([{id:'courrier-'+k,d:sched[k],t:'Envoyer le courrier : '+ORG[k][0],n:ORG[k][3]}],'rappel-courrier.ics');
+}
+function copy(t,ok){const no=()=>toast('Copie impossible ici. Sélectionnez le texte à la main.');navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast(ok),no):no()}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+
+/* ======================= Calendrier (.ics) ======================= */
+function ics(ev,name){
+ const e=s=>String(s).replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/([,;])/g,'\\$1'),fold=l=>l.replace(/.{36}(?=.)/g,'$&\r\n '),
+  st=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
+ const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Passage//FR','CALSCALE:GREGORIAN'];
+ ev.forEach(v=>L.push('BEGIN:VEVENT','UID:'+v.id+'@passage.local','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+v.d.replace(/-/g,''),'SUMMARY:'+e(v.t),'DESCRIPTION:'+e(v.n),'TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+e(v.t),'TRIGGER:-PT15H','END:VALARM','END:VEVENT'));
+ L.push('END:VCALENDAR');dl(new Blob([L.map(fold).join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'}),name)}
+function icsAll(){
+ if(!D.date){toast('Indiquez d\'abord la date du décès dans le dossier.');return}
+ const l=active().filter(t=>!done[t[0]]&&daysLeft(t)>=0);if(!l.length){toast('Aucune échéance à venir.');return}
+ ics(l.map(t=>({id:t[0],d:iso(dueOf(t)),t:t[2],n:t[3]+' ('+t[4]+')'})),'echeances-passage.ics');toast(`${l.length} échéances prêtes pour votre calendrier.`)}
+
+/* ======================= Coffre : fichiers dans IndexedDB ======================= */
+const vault={
+ db(){return this.p||(this.p=new Promise((ok,no)=>{const r=indexedDB.open('passage',1);r.onupgradeneeded=()=>r.result.createObjectStore('docs');r.onsuccess=()=>ok(r.result);r.onerror=()=>{this.p=null;no(r.error)}}))},
+ async run(mode,fn){const t=(await this.db()).transaction('docs',mode),q=fn(t.objectStore('docs'));return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})},
+ get(k){return this.run('readonly',s=>s.get(k))},put(k,v){return this.run('readwrite',s=>s.put(v,k))},del(k){return this.run('readwrite',s=>s.delete(k))},clear(){return this.run('readwrite',s=>s.clear())}};
+
+/* ======================= Copie de sauvegarde ======================= */
+const toURL=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
+async function exportAll(){try{
+ const files={};for(const[n]of DOCS){const b=await vault.get(n);if(b)files[n]={name:b.name||docsOk[n]||n,data:await toURL(b)}}
+ dl(new Blob([JSON.stringify({app:'passage',v:1,D,done,assign,sched,fam,me,letters,sent,files})],{type:'application/json'}),'passage-sauvegarde-'+iso(today)+'.json');
+ toast('Copie enregistrée. Elle n\'est pas chiffrée : gardez-la en lieu sûr.')}catch(e){toast('La copie n\'a pas pu être créée.')}}
+async function importAll(file){
+ let b;try{b=JSON.parse(await file.text())}catch(e){}
+ const S=v=>typeof v==='string'?v.slice(0,20000):'',O=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},day=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:'';
+ if(!b||b.app!=='passage'||!b.D||!Array.isArray(b.fam)){toast('Ce fichier n\'est pas une sauvegarde Passage.');return}
+ const F=[];try{for(const[n]of DOCS){const f=O(b.files)[n];if(!f)continue;const m=/^data:([\w.+-]+\/[\w.+-]+)?;base64,/.exec(S(f.data).slice(0,200));if(!m)throw 0;
+   const raw=atob(f.data.slice(m[0].length)),u=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)u[i]=raw.charCodeAt(i);const x=new File([u],S(f.name)||n,{type:m[1]||''});if(docOk(x))F.push([n,x])}}catch(e){toast('Sauvegarde abîmée : rien n\'a été modifié.');return}
+ try{await vault.clear();for(const[n,x]of F)await vault.put(n,x)}catch(e){toast('Les pièces n\'ont pas pu être restaurées.');return}
+ const ids=TK.map(t=>t[0]),ks=Object.keys(ORG),pick=(o,keys,f)=>Object.fromEntries(keys.filter(k=>O(o)[k]).map(k=>[k,f(o[k])]).filter(x=>x[1]));
+ D={demo:!!b.D.demo,nom:S(b.D.nom),date:day(b.D.date),ville:S(b.D.ville),cp:S(b.D.cp),lien:S(b.D.lien)||'Enfant',flags:Object.fromEntries(FLAGS.map(f=>[f[0],!!O(b.D.flags)[f[0]]]))};
+ done=pick(b.done,ids,()=>true);assign=pick(b.assign,ids,S);sched=pick(b.sched,ks,day);sent=pick(b.sent,ks,day);
+ letters=pick(b.letters,ks,l=>{const r={};['txt','adr','ref'].forEach(f=>{if(S(l[f]))r[f]=S(l[f])});return r});
+ me={nom:S(O(b.me).nom),adr:S(O(b.me).adr),tel:S(O(b.me).tel)};
+ fam=b.fam.filter(f=>f&&S(f.n)).map(f=>({n:S(f.n),l:S(f.l),c:/^#[0-9a-f]{6}$/i.test(f.c)?f.c:'#2f6f68'}));if(!fam.some(f=>f.n==='Vous'))fam.unshift({n:'Vous',l:D.lien,c:'#2f6f68'});
+ docsOk=Object.fromEntries(F.map(([n,x])=>[n,x.name]));save();renderNav();render(app.dataset.r);toast('Dossier restauré.')}
+document.addEventListener('click',e=>{if(e.target.closest('[data-export]'))exportAll();if(e.target.closest('[data-ics]'))icsAll()});
+let cT='org';
+function cTab(c){cT=c;$$('#cTabs button').forEach(x=>x.classList.toggle('on',x.dataset.c===c));['org','msg','auto'].forEach(x=>$('#c'+x[0].toUpperCase()+x.slice(1)).hidden=x!==c)}
+$('#cTabs').onclick=e=>{const b=e.target.closest('button');if(b)cTab(b.dataset.c)};
+function rCourriers(){
+ const ks=[...new Set(active().map(t=>t[7]).filter(k=>k&&ORG[k]))];
+ $('#cOrg').innerHTML=`<p class="small muted" style="margin-bottom:10px">${ks.length} courriers adaptés à la situation de ${esc(first())}.</p>`+ks.map(k=>{const st=sent[k]?`<span class="st s">Envoyé le ${fmt(new Date(sent[k]+'T00:00'))}</span>`:sched[k]?`<span class="st p">${sched[k]<=iso(today)?'À envoyer':'Rappel noté'}</span>`:'<span class="st a">À relire</span>';
+  return `<button class="org" data-letter="${k}"><span class="ic" style="background:${ORG[k][2]}">${ORG[k][1]}</span><div style="flex:1;min-width:0"><b>${ORG[k][0]}</b><div class="small muted">${ORG[k][3]}</div></div>${st}</button>`}).join('');
+ const msg=`${D.nom||'[Nom]'} nous a quittés le ${D.date?fmt(ddate()):'[date]'}. La cérémonie aura lieu le [date] à [lieu]. Merci pour vos pensées. — ${me.nom||'[Votre prénom]'}`;
+ $('#cMsg').innerHTML=`<div class="card"><h3>Message aux proches</h3><p class="small muted" style="margin:4px 0 12px">Un texte sobre, à envoyer par SMS ou par e-mail depuis votre téléphone.</p>
+  <textarea id="mTxt" class="letter" style="width:100%;min-height:150px;border:0;font-family:Georgia,serif">${esc(msg)}</textarea>
+  <div class="grid g2" style="margin-top:12px"><a class="btn acc" id="mSms" href="#">Envoyer par SMS</a><a class="btn ghost" id="mMail" href="#">Envoyer par e-mail</a></div><p class="small muted" style="margin-top:8px">Ouvre votre application de messages. Si rien ne s'ouvre, copiez le texte.</p></div>
+  <div class="card" style="margin-top:14px"><h3>Autres modèles</h3>${[['Remerciements après les obsèques','Merci du fond du cœur pour votre présence et vos messages. Ils nous ont porté.'],['Avis de décès (journal)',`Nous avons la tristesse de vous faire part du décès de ${D.nom||'[Nom]'}, survenu le ${D.date?fmt(ddate()):'[date]'}.`],['Message à son employeur ou ses collègues',`Je vous informe avec tristesse du décès de ${D.nom}.`]].map(([t,x])=>`<button class="tgl" style="width:100%;text-align:left" data-tpl="${esc(x)}">${t}<span style="color:var(--acc)">Utiliser</span></button>`).join('')}</div>`;
+ const upd=()=>{const v=encodeURIComponent($('#mTxt').value);$('#mSms').href='sms:?&body='+v;$('#mMail').href='mailto:?subject='+encodeURIComponent('Triste nouvelle')+'&body='+v};upd();$('#mTxt').oninput=upd;
+ $$('[data-tpl]').forEach(b=>b.onclick=()=>{$('#mTxt').value=b.dataset.tpl;upd();toast('Modèle chargé.')});
+ const sk=Object.keys(sched).filter(k=>ORG[k]).sort((a,b)=>sched[a]<sched[b]?-1:1);
+ $('#cAuto').innerHTML=sk.length?sk.map(k=>`<button class="org" data-letter="${k}"><span class="ic" style="background:${ORG[k][2]}">${ORG[k][1]}</span><div style="flex:1"><b>${ORG[k][0]}</b><div class="small muted">À envoyer le ${fmt(new Date(sched[k]+'T00:00'))}</div></div><span class="st p">${sched[k]<=iso(today)?'À envoyer':'Rappel noté'}</span></button>`).join(''):`<div class="card" style="text-align:center"><h3>Aucun rappel</h3><p class="muted small" style="margin:6px 0 14px">Ouvrez un courrier et activez « Me rappeler de l'envoyer ».</p><button class="btn sm" onclick="PP.cTab('org')">Voir les courriers</button></div>`;
+ cTab(cT);
+}
+
+/* ======================= Carte ======================= */
+const PL=[['Mairie','🏛️','#2f6f68','Déclaration de décès, actes de décès, livret de famille.','mairie',[52,44]],
+ ['Notaire','⚖️','#3567c9','Ouverture de la succession, acte de notoriété.','notaire',[30,30]],
+ ['Pompes funèbres','🕊️','#5f6b77','Organisation des obsèques, devis.','pompes funèbres',[70,62]],
+ ['Assurance maladie (CPAM)','⚕️','#3f9e62','Capital décès, clôture du dossier.','CPAM',[24,68]],
+ ['Centre des finances publiques','🏢','#a06a00','Déclaration de succession, impôts du défunt.','centre des finances publiques',[78,28]],
+ ['Cimetière','🌿','#7a5a9e','Concession, inhumation.','cimetière',[60,80]]];
+let selP=0,near=null,nearAsk=0;
+/* Annuaire officiel de l'administration. N'envoie que le code postal puis le code de la commune, après accord. */
+const NT={mairie:['Mairie','🏛️','#2f6f68','Déclaration de décès, actes de décès, livret de famille.'],cpam:['Assurance maladie','⚕️','#3f9e62','Capital décès, clôture du dossier.'],sip:['Impôts des particuliers','🏢','#a06a00','Derniers revenus. Demandez-y où déposer la succession.'],caf:['CAF','👪','#2b8fa3','Prestations versées au foyer.'],france_services:['France services','🤝','#7a5a9e','Aide gratuite pour les démarches en ligne.'],ccas:['Action sociale (CCAS)','💬','#c9647f','Aides locales, situation difficile.']};
+const jget=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(u,{signal:c.signal,referrerPolicy:'no-referrer',credentials:'omit'});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}};
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
+const arr=s=>{try{const v=JSON.parse(s||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}};
+const arrond=cp=>/^75(0[0-2]\d|116)$/.test(cp)?(cp==='75116'?'75116':'751'+cp.slice(3)):/^6900[1-9]$/.test(cp)?'6938'+cp[4]:/^130(0[1-9]|1[0-6])$/.test(cp)?'132'+cp.slice(3):'';
+async function loadNear(cp,code){
+ const id=++nearAsk;near={cp,wait:true};rCarte();
+ try{let cs,pick;const ar=arrond(cp);
+  if(ar){cs=[];pick={code:ar,nom:cp}}
+  else{cs=(await jget('https://geo.api.gouv.fr/communes?codePostal='+cp+'&fields=nom,code')).sort((a,b)=>a.nom.localeCompare(b.nom));pick=cs.find(c=>c.code===code)||(cs.length===1?cs[0]:cs.find(c=>norm(c.nom)===norm(D.ville)))}
+  let list=[];
+  if(pick){const w=`pivot like "${pick.code}" and (${Object.keys(NT).map(t=>`pivot like "${t}"`).join(' or ')})`;
+   const r=await jget('https://api-lannuaire.service-public.fr/api/explore/v2.1/catalog/datasets/api-lannuaire-administration/records?limit=100&select=nom,pivot,adresse,telephone,plage_ouverture,site_internet&where='+encodeURIComponent(w));
+   const all=(r.results||[]).map(x=>({x,t:(arr(x.pivot)[0]||{}).type_service_local,a:arr(x.adresse).find(a=>a.type_adresse==='Adresse'&&a.numero_voie)})).filter(o=>NT[o.t]&&o.a);
+   Object.keys(NT).forEach(t=>list.push(...all.filter(o=>o.t===t).sort((a,b)=>/accueil de|siège/.test(b.x.nom)-/accueil de|siège/.test(a.x.nom)).slice(0,t==='mairie'?1:2)))}
+  if(id!==nearAsk)return;near={cp,cs,pick,list}
+ }catch(e){if(id!==nearAsk)return;near={cp,err:true}}
+ if(app.dataset.r==='carte')rCarte()}
+const hm=s=>String(s||'').slice(0,5).replace(':','h').replace('h00','h');
+const hours=p=>arr(p).map(h=>`${h.nom_jour_debut}${h.nom_jour_fin&&h.nom_jour_fin!==h.nom_jour_debut?' au '+h.nom_jour_fin.toLowerCase():''} : ${hm(h.valeur_heure_debut_1)}-${hm(h.valeur_heure_fin_1)}${h.valeur_heure_debut_2?' et '+hm(h.valeur_heure_debut_2)+'-'+hm(h.valeur_heure_fin_2):''}${h.commentaire?' ('+h.commentaire+')':''}`);
+const gmaps=(q,cp,v)=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([q,cp,v].filter(Boolean).join(' '));
+function nearHTML(cp){
+ if(!/^\d{5}$/.test(cp))return'';
+ if(!LS.get('nearOk',0))return`<div class="pg-note"><b>Afficher les vraies adresses, horaires et téléphones ?</b><br>Passage interroge deux services publics (geo.api.gouv.fr et l'annuaire de service-public.fr). Seul le code postal ou la commune leur est transmis, rien sur votre proche.<div class="pg-acts"><button class="btn acc sm" id="nearGo">Afficher les adresses</button></div></div>`;
+ if(!near||near.cp!==cp||near.wait)return'<p class="pg-note" role="status">Recherche des adresses…</p>';
+ if(near.err)return'<div class="pg-note"><b>L\'annuaire officiel ne répond pas.</b><br>Vérifiez votre connexion. En attendant, les recherches ci-dessous fonctionnent.<div class="pg-acts"><button class="btn sm" id="nearGo">Réessayer</button></div></div>';
+ if(!near.cs.length&&!near.pick)return'<p class="pg-note">Aucune commune trouvée pour ce code postal.</p>';
+ return (near.cs.length>1?`<label class="field" style="margin-bottom:14px">Commune<select id="nearC"><option value="">Choisissez la commune</option>${near.cs.map(c=>`<option value="${esc(c.code)}" ${near.pick&&c.code===near.pick.code?'selected':''}>${esc(c.nom)}</option>`).join('')}</select></label>`:'')+
+ near.list.map(({x,t,a})=>{const n=NT[t],h=hours(x.plage_ouverture),tel=(arr(x.telephone)[0]||{}).valeur,web=(arr(x.site_internet)[0]||{}).valeur,ad=[a.numero_voie,a.code_postal+' '+a.nom_commune].join(', ');
+  return`<div class="place" style="align-items:flex-start" data-near="${t}"><span class="ava" style="background:${n[2]}">${n[1]}</span><div style="flex:1;min-width:0"><b>${esc(x.nom)}</b><div class="small" style="margin-top:3px">${esc(ad)}</div><div class="small muted">${n[3]}</div>${h.length?`<details class="small pg-hours"><summary style="cursor:pointer;font-weight:700;min-height:30px">Horaires</summary>${h.map(esc).join('<br>')}</details>`:''}<div>${tel?`<a class="pg-link" href="tel:${esc(tel.replace(/[^\d+]/g,''))}">${esc(tel)}</a>`:''}<a class="pg-link" target="_blank" rel="noopener noreferrer" href="${gmaps(ad)}">Itinéraire</a>${/^https?:\/\//.test(web||'')?`<a class="pg-link" target="_blank" rel="noopener noreferrer" href="${esc(web)}">Site</a>`:''}</div></div></div>`}).join('')+
+ (near.pick?`<p class="small muted" style="margin:10px 0 18px">${near.list.length?'Source : annuaire de l\'administration, service-public.fr. Appelez avant de vous déplacer.':'L\'annuaire ne donne aucune adresse pour cette commune.'} Le décès se déclare à la mairie du lieu du décès, pas à celle du domicile.</p>`:'')}
+function rCarte(){
+ const c0=D.cp||'',real=LS.get('nearOk',0)&&near&&near.cp===c0&&near.pick&&near.list.length;
+ if(LS.get('nearOk',0)&&/^\d{5}$/.test(c0)&&(!near||near.cp!==c0)){loadNear(c0);return}
+ $('#near').innerHTML=nearHTML(c0);
+ if($('#nearGo'))$('#nearGo').onclick=()=>{LS.set('nearOk',1);loadNear(c0)};
+ if($('#nearC'))$('#nearC').onchange=e=>{if(e.target.value)loadNear(c0,e.target.value)};
+ $('#map').hidden=!!real;$('#mapGrid').classList.toggle('g2',!real);$('#mapNote').hidden=!!real;
+ const cp=c0,v=real?(near.cs.length?near.pick.nom:''):'';$('#cpIn').value=cp;
+ $('#map').innerHTML=`<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><rect width="400" height="300" fill="#e9ece4"/><path d="M0 210Q120 180 200 220T400 200V300H0z" fill="#d5e3d0"/><path d="M-10 120 410 150M150-10 190 310M300-10 260 310M-10 40 410 70" stroke="#fff" stroke-width="10"/><path d="M-10 250 410 230" stroke="#fff" stroke-width="6"/><path d="M60-10Q100 150 30 310" stroke="#cfe0ea" stroke-width="14" fill="none"/><rect x="200" y="80" width="50" height="40" rx="6" fill="#dfe6da"/><text x="16" y="290" font-size="12" font-weight="700" fill="#7b8790">${esc(cp)} ${esc(v)}</text></svg>`+
+  PL.map((p,i)=>`<div class="pin ${i===selP?'sel':''}" data-p="${i}" style="left:${p[5][0]}%;top:${p[5][1]}%"><span class="pb" style="background:${p[2]}"><span>${p[1]}</span></span><span class="pl2">${p[0].split(' (')[0]}</span></div>`).join('');
+ $('#places').innerHTML=PL.map((p,i)=>real&&[0,3,4].includes(i)?'':`<div class="place" style="${i===selP?'box-shadow:0 0 0 2px #7fb7b0':''}" data-p="${i}"><span class="ava" style="background:${p[2]}">${p[1]}</span><div style="flex:1;min-width:0"><b>${p[0]}</b><div class="small muted">${p[3]}</div></div><a class="btn sm ghost" target="_blank" rel="noopener" href="${gmaps(p[4],cp,v)}">Chercher</a></div>`).join('');
+}
+document.addEventListener('click',e=>{const p=e.target.closest('[data-p]');if(p&&!e.target.closest('a')&&app.dataset.r==='carte'){selP=+p.dataset.p;rCarte();toast(PL[selP][0]+' : '+PL[selP][3])}});
+$('#cpForm').onsubmit=e=>{e.preventDefault();const v=$('#cpIn').value.trim();if(!/^\d{5}$/.test(v)){toast('Entrez un code postal à 5 chiffres.');return}D.cp=v;save();rCarte()};
+
+/* ======================= Experts ======================= */
+function rExperts(){$('#expGrid').innerHTML=EXP.map((x,i)=>`<div class="exp ${i===0?'sel':''}"><div class="row" style="align-items:flex-start"><span class="ic" style="background:${x[3]}">${x[2]}</span><div><h3 style="font-size:19px">${x[0]}</h3><p class="muted" style="margin-top:3px">${x[1]}</p></div></div><button class="go" data-ex="${i}">Préparer ma demande<span>›</span></button></div>`).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(!b)return;$$('.exp').forEach(x=>x.classList.remove('sel'));b.closest('.exp').classList.add('sel');const x=EXP[+b.dataset.ex];
+ const m=`Bonjour,
+
+Je vous contacte à la suite du décès d'un proche${D.ville?' survenu à '+D.ville:''}. J'aurais besoin de votre aide en tant que : ${x[0].toLowerCase()}.
+
+Pourriez-vous m'indiquer vos disponibilités, vos tarifs et les pièces à préparer ?
+
+${me.nom||'[Votre nom]'}
+${me.tel||'[Votre téléphone]'}`;
+ sheet(`<h2>${x[0]}</h2><p class="muted small" style="margin:4px 0 14px">${x[1]}</p><label class="field">Message prêt à envoyer<textarea id="exM" rows="10">${esc(m)}</textarea></label><div class="pg-acts"><a class="btn acc" target="_blank" rel="noopener noreferrer" href="${gmaps(x[0],D.cp)}">Chercher près de chez moi</a><button class="btn ghost" id="exC">Copier le message</button></div><p class="small muted" style="margin-top:10px">La recherche s'ouvre dans Google Maps avec le métier et votre code postal. Passage ne recommande aucun professionnel et ne transmet rien.</p>`);
+ $('#exC').onclick=()=>copy($('#exM').value,'Message copié.')});
+
+/* ======================= Famille ======================= */
+function rFam(){const a=active();$('#fam').innerHTML=fam.map(f=>{const mine=a.filter(t=>(assign[t[0]]||'Vous')===f.n),d=mine.filter(t=>done[t[0]]).length;
+ return `<div class="card"><div class="row"><span class="ava" style="background:${f.c}">${esc(f.n[0])}</span><div style="flex:1"><b>${esc(f.n)}</b><div class="small muted">${esc(f.l)}</div></div><b>${d}/${mine.length}</b></div><div class="prog" style="margin-top:12px"><i style="width:${mine.length?d/mine.length*100:0}%"></i></div>
+ <div style="margin-top:10px">${mine.filter(t=>!done[t[0]]).slice(0,3).map(t=>`<div class="small" style="padding:6px 0;border-bottom:1px solid var(--line)">${t[2]}</div>`).join('')||'<div class="small muted">Rien en attente.</div>'}</div>${f.n==='Vous'?'':`<div class="pg-acts"><button class="btn sm" data-fs="${esc(f.n)}">Envoyer sa liste</button><button class="btn sm ghost" data-fd="${esc(f.n)}">Retirer</button></div>`}</div>`}).join('')}
+$('#fam').addEventListener('click',e=>{
+ const s=e.target.closest('[data-fs]'),d=e.target.closest('[data-fd]');
+ if(s){const n=s.dataset.fs,l=active().filter(t=>assign[t[0]]===n&&!done[t[0]]);if(!l.length){toast(`Confiez d'abord une démarche à ${n} depuis le parcours.`);return}
+  const x=`Bonjour ${n}, voici ce dont tu peux t'occuper :\n\n${l.map(t=>`- ${t[2]}${D.date?` (avant le ${fmt(dueOf(t))})`:''}`).join('\n')}\n\nMerci de ton aide.`;
+  sheet(`<h2>La liste de ${esc(n)}</h2><label class="field" style="margin-top:12px">Message<textarea id="fsT" rows="9">${esc(x)}</textarea></label><div class="pg-acts"><a class="btn acc" id="fsS">Par SMS</a><a class="btn ghost" id="fsM">Par e-mail</a><button class="btn ghost" id="fsC">Copier</button></div><p class="small muted" style="margin-top:10px">Votre application de messages s'ouvre, vous choisissez le destinataire.</p>`);
+  const u=()=>{const v=encodeURIComponent($('#fsT').value);$('#fsS').href='sms:?&body='+v;$('#fsM').href='mailto:?subject='+encodeURIComponent('Les démarches à se partager')+'&body='+v};u();$('#fsT').oninput=u;$('#fsC').onclick=()=>copy($('#fsT').value,'Liste copiée.')}
+ if(d){const n=d.dataset.fd;fam=fam.filter(f=>f.n!==n);Object.keys(assign).forEach(k=>{if(assign[k]===n)delete assign[k]});save();rFam();toast(`${n} ne fait plus partie du dossier. Ses démarches vous reviennent.`)}});
+$('#invForm').onsubmit=e=>{e.preventDefault();const n=$('#invN').value.trim().replace(/\|/g,'');if(!n)return;if(fam.some(f=>f.n.toLowerCase()===n.toLowerCase())){toast('Ce prénom est déjà dans le dossier. Ajoutez une initiale.');return}fam.push({n,l:$('#invL').value,c:['#8a6cc9','#d0798d','#4fb6c9','#c48a5a'][fam.length%4]});save();$('#invN').value='';rFam();toast(n+' fait partie du dossier.')};
+
+/* ======================= Coffre ======================= */
+const docOk=f=>/^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/.test(f.type)||(!f.type&&/\.(hei[cf]|jpe?g|png|pdf)$/i.test(f.name));
+let docURL={},vaultRun=0;
+async function rCoffre(){
+ const id=++vaultRun,found={};let bad=false;
+ try{for(const[n]of DOCS){const b=await vault.get(n);if(b)found[n]=b}}catch(e){bad=true}
+ if(id!==vaultRun)return;
+ Object.values(docURL).forEach(u=>URL.revokeObjectURL(u));docURL={};Object.keys(found).forEach(n=>docURL[n]=URL.createObjectURL(found[n]));
+ const n=Object.keys(found).length;$('#docN').textContent=n+' / '+DOCS.length;$('#docP').style.width=n/DOCS.length*100+'%';
+ $('#docs').innerHTML=(bad?'<p class="pg-note">Ce navigateur bloque le stockage de fichiers (navigation privée ?). Le coffre ne peut pas fonctionner ici.</p>':'')+DOCS.map(([d,w])=>{const f=found[d],lost=!f&&docsOk[d];
+  return`<div class="doc ${f?'ok':''}"><span class="ic">${f?'✅':'📄'}</span><div style="flex:1 1 150px;min-width:0"><b>${d}</b><div class="small muted" style="overflow-wrap:anywhere">${f?esc(docsOk[d]||f.name||''):lost?'À ajouter de nouveau : seul le nom avait été gardé.':'Où le trouver : '+w}</div></div>${f?`<a class="btn sm" target="_blank" rel="noopener" href="${docURL[d]}">Ouvrir</a><button class="btn sm ghost" data-docdel="${esc(d)}" aria-label="Supprimer ${esc(d)}" style="padding:0 13px">✕</button>`:`<label class="btn sm">Ajouter<input type="file" style="position:absolute;opacity:0;width:1px;height:1px" accept="image/jpeg,image/png,image/webp,image/heic,.heic,.pdf" data-doc="${esc(d)}"></label>`}</div>`}).join('')+
+ '<div class="pg-acts"><button class="btn ghost" data-export>Enregistrer une copie du dossier</button></div><p class="small muted" style="margin-top:8px">Effacer les données du navigateur efface aussi le coffre. Gardez vos originaux et une copie.</p>'}
+$('#docs').addEventListener('change',async e=>{const i=e.target.closest('[data-doc]'),f=i&&i.files[0];if(!f)return;const k=i.dataset.doc;
+ if(!docOk(f)){toast('Choisissez une photo ou un PDF.');return}if(f.size>25e6){toast('Fichier trop lourd : 25 Mo au maximum.');return}
+ try{await vault.put(k,f);navigator.storage?.persist?.().catch(()=>{});docsOk[k]=f.name;save();toast('Ajouté. Le fichier reste sur cet appareil.')}catch(x){toast('Ce fichier n\'a pas pu être enregistré ici.')}rCoffre()});
+$('#docs').addEventListener('click',e=>{const b=e.target.closest('[data-docdel]');if(!b)return;const k=b.dataset.docdel;
+ sheet(`<h2>Supprimer cette pièce ?</h2><p class="muted" style="margin:10px 0 16px">${k} sera retiré du coffre. C'est définitif.</p><div class="pg-acts"><button class="btn" id="ddY">Supprimer</button><button class="btn ghost" data-close>Annuler</button></div>`);
+ $('#ddY').onclick=async()=>{try{await vault.del(k);delete docsOk[k];save();toast('Pièce supprimée.')}catch(x){toast('Suppression impossible.')}closeSheet();rCoffre()}});
+
+/* ======================= Espace ======================= */
+function rBo(){
+ if(!logged){$('#boT').innerHTML='Votre espace <em class="serif">vous attend.</em>';$('#boL').textContent='Retrouvez ici l\'avancée du dossier et vos réglages.';
+  $('#boBody').innerHTML=`<div class="card grid" style="max-width:520px"><button class="btn acc" id="boIn">Ouvrir mon espace</button><p class="small muted">Pas de compte ni de mot de passe pour l'instant : le dossier est gardé sur cet appareil seulement.</p></div>`;
+  $('#boIn').onclick=()=>{setLogged(true);toast('Bienvenue dans votre espace.')};return}
+ const a=active(),n=a.filter(t=>done[t[0]]).length,nx=a.filter(t=>!done[t[0]]).sort((x,y)=>x[5]-y[5]).slice(0,3);
+ $('#boT').innerHTML=`Bonjour, <em class="serif">prenez soin de vous.</em>`;$('#boL').textContent=`Le dossier de ${D.nom||'votre proche'} avance : ${n} démarches faites sur ${a.length}.`;
+ $('#boBody').innerHTML=`<div class="grid g3"><div class="card"><div class="muted small">Démarches</div><strong style="font-size:34px">${n}/${a.length}</strong></div><div class="card"><div class="muted small">Courriers envoyés</div><strong style="font-size:34px">${Object.keys(sent).length}</strong></div><div class="card"><div class="muted small">Pièces au coffre</div><strong style="font-size:34px"><span id="boDocs">…</span></strong></div></div>
+ <h2 style="margin:24px 0 10px">Cette semaine</h2>${nx.map(taskHTML).join('')}
+ <div class="card" style="margin-top:14px"><h3>Réglages</h3><button class="tgl" style="width:100%;text-align:left" id="boDark">Mode sombre<span class="sw ${dark?'on':''}"></span></button>
+ <div class="grid g2" style="margin:14px 0"><label class="field">Votre nom<input data-me="nom" autocomplete="name" value="${esc(me.nom)}"></label><label class="field">Votre téléphone<input data-me="tel" type="tel" autocomplete="tel" value="${esc(me.tel)}"></label><label class="field">Votre adresse<input data-me="adr" autocomplete="street-address" value="${esc(me.adr)}"></label></div>
+ <div class="pg-acts"><button class="btn ghost" data-ics>Échéances vers mon calendrier</button><button class="btn ghost" data-export>Enregistrer une copie</button><button class="btn ghost" id="boImp">Restaurer une copie</button></div><input type="file" id="boFile" accept="application/json,.json" hidden>
+ <p class="small muted" style="margin-top:8px">La copie contient tout le dossier et les pièces, sans chiffrement. Elle sert aussi à passer d'un appareil à l'autre.</p>
+ <button class="btn ghost" style="margin-top:14px" id="boOut">Fermer mon espace</button></div>`;
+ vault.run('readonly',s=>s.count()).then(n=>{if($('#boDocs'))$('#boDocs').textContent=n+'/'+DOCS.length},()=>{if($('#boDocs'))$('#boDocs').textContent='–'});
+ $('#boDark').onclick=()=>{dark=!dark;LS.set('dark',dark);app.classList.toggle('dark',dark);$('#boDark .sw').classList.toggle('on',dark)};
+ $$('[data-me]').forEach(i=>i.oninput=()=>{me[i.dataset.me]=i.value.trim();save()});
+ $('#boImp').onclick=()=>$('#boFile').click();
+ $('#boFile').onchange=e=>{const f=e.target.files[0];if(!f)return;sheet(`<h2>Restaurer cette copie ?</h2><p class="muted" style="margin:10px 0 16px">Elle remplacera le dossier et les pièces présents sur cet appareil.</p><div class="pg-acts"><button class="btn acc" id="impY">Restaurer</button><button class="btn ghost" data-close>Annuler</button></div>`);$('#impY').onclick=()=>{closeSheet();importAll(f)}};
+ $('#boOut').onclick=()=>{setLogged(false);toast('Vous êtes déconnecté.')};
+}
+
+/* ======================= Vitrine ======================= */
+$('#heroForm').onsubmit=e=>{e.preventDefault();const v=$('#heroIn').value.trim();if(v){if(D.demo)newDossier(v);else{D.nom=v;save()}}go('dossier')};
+const SC=[['#d9e5df','#b9cfc6','Jour J','Déclarer le décès en mairie','Fait par les pompes funèbres'],['#efe2d3','#dcc3a8','J+3','Message envoyé à 24 proches','SMS et e-mail'],['#dde4ef','#bccbe0','J+12','Banque, CPAM, mutuelle prévenues','3 courriers programmés'],['#e8e0ee','#cdbfdc','J+20','Claire s\'occupe de l\'énergie','Famille : 3 personnes'],['#e2ebe1','#c3d6c0','J+45','Rendez-vous chez le notaire','Dossier complet transmis'],['#f0e6dc','#e0cbb5','Mois 6','Déclaration de succession déposée','Dans les délais']];
+$('#scene').innerHTML=SC.map((s,i)=>`<div class="sl ${i?'':'on'}" style="background:radial-gradient(120% 90% at 30% 20%,${s[0]},${s[1]})"><svg viewBox="0 0 400 440" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%"><circle cx="${300-i*25}" cy="${110+i*12}" r="${90+i*6}" fill="rgba(255,255,255,.35)"/><path d="M0 ${330-i*8}Q200 ${270+i*10} 400 ${320-i*6}V440H0z" fill="rgba(255,255,255,.28)"/><path d="M${60+i*20} 150c30-50 90-50 120 0" stroke="rgba(47,111,104,.35)" stroke-width="10" fill="none" stroke-linecap="round"/></svg>
+ <span class="gtag glass"><span class="dot"></span>${s[2]}</span><div class="gcard glass"><div class="small muted" style="font-weight:700">${s[4]}</div><div style="font-weight:800;font-size:19px;margin-top:3px">${s[3]}</div><div class="prog" style="margin-top:10px"><i style="width:${(i+1)/6*100}%"></i></div></div></div>`).join('');
+let si=0;setInterval(()=>{const l=$$('#scene .sl');if(!l.length)return;l[si].classList.remove('on');si=(si+1)%l.length;l[si].classList.add('on')},3200);
+// maquettes méthode (canevas fixe 560x640)
+const MK=[
+ `<div style="padding:50px"><div style="font:800 30px Manrope">Sa situation</div>${FLAGS.slice(0,6).map((f,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:18px;padding:18px 22px;margin-top:14px;font:600 19px Manrope">${f[1]}<span class="sw ${[1,3,4].includes(i)?'on':''}"></span></div>`).join('')}</div>`,
+ `<div style="padding:50px"><div style="font:800 30px Manrope">Votre plan</div>${['Déclarer le décès|Fait','Actes de décès|Fait','Pompes funèbres|Dans 1 j','Prévenir la banque|Dans 6 j','Caisses de retraite|Avant le 20'].map((t,i)=>{const[a,b]=t.split('|');return`<div style="display:flex;gap:16px;align-items:center;background:#fff;border-radius:18px;padding:18px 22px;margin-top:14px;font:700 19px Manrope"><span style="width:30px;height:30px;border-radius:9px;${i<2?'background:#2f6f68;color:#fff':'border:2px solid #c9c3b8'};display:grid;place-items:center">${i<2?'✓':''}</span><span style="flex:1;${i<2?'text-decoration:line-through;color:#8a949b':''}">${a}</span><span style="font-size:14px;background:${i===2?'#fbe9e2':'#f1eee8'};padding:5px 10px;border-radius:8px">${b}</span></div>`}).join('')}</div>`,
+ `<div style="padding:50px"><div style="background:#fff;border-radius:20px;padding:30px;font:16px/1.7 Georgia;transform:rotate(-2deg);box-shadow:0 20px 40px rgba(0,0,0,.1)"><b style="font:800 20px Manrope">Objet : notification du décès</b><br><br>Madame, Monsieur,<br>J'ai le regret de vous informer du décès de Jean Martin, survenu le…<br><br><span style="background:#e7f0ee;padding:2px 6px;border-radius:6px">[Votre nom et signature]</span></div><div style="margin-top:30px;background:#14202b;color:#fff;border-radius:999px;padding:18px 26px;font:700 19px Manrope;display:inline-block">✉ Programmé le 22 décembre</div></div>`,
+ `<div style="padding:50px">${[['V','Vous','#2f6f68',5,8],['C','Claire','#c4835a',3,4],['T','Thomas','#5b7fc4',1,3]].map(f=>`<div style="background:#fff;border-radius:20px;padding:22px;margin-bottom:16px"><div style="display:flex;gap:14px;align-items:center;font:700 20px Manrope"><span style="width:50px;height:50px;border-radius:50%;background:${f[2]};color:#fff;display:grid;place-items:center">${f[0]}</span>${f[1]}<span style="margin-left:auto">${f[3]}/${f[4]}</span></div><div style="height:10px;border-radius:5px;background:#eee;margin-top:16px"><div style="height:100%;width:${f[3]/f[4]*100}%;background:${f[2]};border-radius:5px"></div></div></div>`).join('')}</div>`,
+ `<div style="padding:50px">${EXP.slice(0,4).map(x=>`<div style="display:flex;gap:16px;align-items:center;background:#fff;border-radius:20px;padding:18px;margin-bottom:14px"><span style="width:56px;height:56px;border-radius:16px;background:${x[3]};display:grid;place-items:center;font-size:24px;color:#fff">${x[2]}</span><div style="font:700 19px Manrope">${x[0]}<div style="font:600 15px Manrope;color:#2b67c9;margin-top:4px">Demander l'avis ›</div></div></div>`).join('')}</div>`];
+$('#mockCv').innerHTML=MK.map((m,i)=>`<div class="pane ${i?'':'on'}">${m}</div>`).join('');
+function fitMock(){const m=$('#mock');if(m&&m.offsetWidth)$('#mockCv').style.transform=`scale(${m.offsetWidth/560})`}
+function setStep(i){$$('.step').forEach(s=>s.classList.toggle('on',+s.dataset.i===i));$$('#mockCv .pane').forEach((p,j)=>p.classList.toggle('on',j===i))}
+$$('.step').forEach(s=>s.onclick=()=>setStep(+s.dataset.i));
+// avant / après
+$('#baBefore').innerHTML=`<svg viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" width="100%" height="100%"><rect width="800" height="500" fill="#e9e2d6"/>${Array.from({length:22},(_,i)=>`<rect x="${60+(i*137)%620}" y="${40+(i*89)%360}" width="${110+(i%3)*20}" height="${140}" rx="6" fill="${['#fff','#f7f1e6','#efe7d8'][i%3]}" stroke="#d8cfbf" transform="rotate(${(i*37)%40-20} ${120+(i*137)%620} ${110+(i*89)%360})"/>`).join('')}<text x="40" y="470" font-family="Manrope" font-weight="800" font-size="26" fill="#8a7b65">23 démarches · 15 organismes · 6 mois</text></svg>`;
+$('#baAfter').innerHTML=`<svg viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" width="100%" height="100%"><rect width="800" height="500" fill="#e7f0ee"/>${PH.map((p,i)=>`<g transform="translate(${430} ${90+i*62})"><rect width="330" height="54" rx="16" fill="#fff"/><circle cx="30" cy="27" r="14" fill="${i<2?'#2f6f68':'#e6e1d8'}"/><text x="58" y="33" font-family="Manrope" font-weight="700" font-size="17" fill="#14202b">${p.n}</text></g>`).join('')}<path d="M445 116V430" stroke="#2f6f68" stroke-width="3" stroke-dasharray="4 6"/><text x="430" y="475" font-family="Manrope" font-weight="800" font-size="24" fill="#2f6f68">Un seul fil, dans l'ordre.</text></svg>`;
+$('#ba input').oninput=e=>$('#ba').style.setProperty('--x',e.target.value+'%');
+$('#bars').innerHTML=PH.map((p,i)=>{const n=TK.filter(t=>t[1]===i).length;return`<div><div class="row small" style="justify-content:space-between;font-weight:700"><span>${p.n}</span><span>${n}</span></div><div class="prog" style="margin-top:6px"><i data-w="${n/11*100}" style="width:0"></i></div></div>`}).join('');
+// révélations + compteurs + étapes au scroll
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const el=e.target;el.classList.add('in');
+ el.querySelectorAll('[data-n]').forEach(c=>{const end=+c.dataset.n,s=performance.now(),p=c.dataset.p||'',sf=c.dataset.s||'';const f=t=>{const k=Math.min(1,(t-s)/1400),v=Math.max(0,Math.round(end*(1-Math.pow(1-k,3))));c.textContent=p+v.toLocaleString('fr-FR')+sf;if(k<1)requestAnimationFrame(f);else c.textContent=p+end.toLocaleString('fr-FR')+sf};requestAnimationFrame(f)});
+ el.querySelectorAll('[data-w]').forEach(b=>b.style.width=b.dataset.w+'%');io.unobserve(el)}),{root:scr,threshold:.2});
+$$('section[data-screen=accueil] .vsec').forEach(s=>{s.classList.add('rv');io.observe(s)});
+const so=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)setStep(+e.target.dataset.i)}),{root:scr,rootMargin:'-45% 0px -45% 0px'});
+$$('.step').forEach(s=>so.observe(s));
+new ResizeObserver(fitMock).observe(document.getElementById('mock'));
+
+/* ======================= Visite guidée ======================= */
+let stopTour=null;
+function PPTour({id,steps,end}){stopTour?.();let i=0;const hole=document.createElement('div'),tip=document.createElement('div');hole.className='ptour-hole';tip.className='ptour-tip';app.append(hole,tip);
+ const show=()=>{const s=steps[i],el=$(s.el);if(!el||!el.offsetParent){i++;return i<steps.length?show():stop()}
+  el.scrollIntoView?.({block:'nearest'});const a=app.getBoundingClientRect(),r=el.getBoundingClientRect(),pad=6;
+  Object.assign(hole.style,{left:r.left-a.left-pad+'px',top:r.top-a.top-pad+'px',width:r.width+pad*2+'px',height:r.height+pad*2+'px'});
+  tip.innerHTML=`<h4>${s.t}</h4><p>${s.d}</p><div class="row"><span class="small muted">${i+1} / ${steps.length}</span><div class="row" style="gap:6px"><button class="btn sm ghost" data-tx>Passer</button><button class="btn sm acc" data-tn>${i===steps.length-1?'Terminer':'Suivant'}</button></div></div>`;
+  const below=r.bottom-a.top+16,tw=Math.min(320,a.width*.86);let top=below+tip.offsetHeight>a.height?r.top-a.top-tip.offsetHeight-16:below;
+  Object.assign(tip.style,{top:Math.max(10,Math.min(top,a.height-tip.offsetHeight-10))+'px',left:Math.max(10,Math.min(a.width-tw-10,r.left-a.left))+'px'})};
+ const again=()=>setTimeout(()=>{if(tip.isConnected)show()},400);addEventListener('resize',again);
+ const stop=()=>{stopTour=null;removeEventListener('resize',again);hole.remove();tip.remove();LS.set('tour_'+id,1);end&&end()};
+ tip.addEventListener('click',e=>{if(e.target.closest('[data-tx]'))stop();if(e.target.closest('[data-tn]')){i++;i<steps.length?show():stop()}});
+ stopTour=stop;setTimeout(()=>{if(tip.isConnected)show()},60)}
+const TOURS={main:{id:'main',steps:[
+ {el:'#tabs [data-t=parcours]',t:'Votre plan',d:'Toutes les démarches dans l\'ordre, avec leurs délais. Cochez au fur et à mesure.'},
+ {el:'#tabs [data-t=dossier]',t:'Votre dossier',d:'Deux minutes de questions pour adapter le plan à la situation de votre proche.'},
+ {el:'#tabs [data-t=courriers]',t:'Les courriers',d:'Ils sont déjà rédigés. Relisez, imprimez, et notez un rappel d\'envoi.'},
+ {el:'#tabs [data-t=carte]',t:'Près de chez vous',d:'Mairie, notaire, CPAM : où aller et quoi apporter.'},
+ {el:'#bellBtn',t:'Les échéances',d:'Le nombre de démarches à faire dans les 7 prochains jours.'},
+ {el:'#menuBtn',t:'Le reste',d:'La famille, le coffre à documents, votre espace. Et cette visite, à revoir quand vous voulez.'}]}};
+const HELP={parcours:'Touchez la case pour cocher une démarche, « 👤 » pour la confier à un proche, « Courrier prêt » pour ouvrir la lettre.',dossier:'Activez ce qui correspond à votre proche : le plan ajoute ou retire les démarches tout seul.',courriers:'Trois onglets : les lettres aux organismes, les messages aux proches, et vos rappels d\'envoi.',carte:'Changez le code postal, puis affichez les vraies adresses, les horaires et les téléphones des services publics.',experts:'Choisissez un métier : un message est prêt à copier, et la recherche s\'ouvre près de chez vous.',famille:'Ajoutez vos proches, confiez-leur des démarches depuis le parcours, puis envoyez à chacun sa liste.',coffre:'Ajoutez une photo ou un PDF de chaque pièce. Rien ne quitte votre appareil.',kit:'Chaque carte ouvre un outil.',bo:'Votre tableau de bord et vos réglages.'};
+function maybeTour(){if(!LS.get('tour_main',0)&&!$('#splash:not(.off)')&&!$('.ptour-tip'))setTimeout(()=>{if(app.dataset.r!=='accueil'&&!$('#sheet.on')&&!$('.ptour-tip'))PPTour(TOURS.main)},500)}
+const tour=t=>PPTour(t);
+$('#helpBtn').onclick=()=>sheet(`<h2>Sur cet écran</h2><p class="muted" style="margin:10px 0 18px;line-height:1.6">${HELP[app.dataset.r]||''}</p><button class="btn acc" style="width:100%" data-close onclick="setTimeout(()=>PP.tour(),300)">Faire la visite guidée</button>`);
+
+/* ======================= Splash particules ======================= */
+function splash(){setTimeout(endSplash,4000);try{splash2()}catch(e){endSplash()}}
+function splash2(){const sp=$('#splash');if(!sp.offsetWidth||!sp.offsetHeight){endSplash();return}if(LS.get('splashed',0)||matchMedia('(prefers-reduced-motion:reduce)').matches){sp.classList.add('off');return}
+ const c=$('#spc'),x=c.getContext('2d'),W=c.width=sp.offsetWidth*devicePixelRatio,H=c.height=sp.offsetHeight*devicePixelRatio;
+ const o=document.createElement('canvas'),ox=o.getContext('2d');o.width=W;o.height=H;const fs=Math.min(W/4.2,H/5);ox.font=`800 ${fs}px Manrope, sans-serif`;ox.textAlign='center';ox.textBaseline='middle';ox.fillText('Passage',W/2,H/2);
+ const d=ox.getImageData(0,0,W,H).data,pts=[],step=Math.max(2,Math.round(fs/60));
+ for(let y=0;y<H;y+=step)for(let X=0;X<W;X+=step)if(d[(y*W+X)*4+3]>128)pts.push(X,y);
+ const N=Math.min(14000,pts.length/2),P=new Float32Array(N*4);
+ for(let i=0;i<N;i++){const k=Math.floor(Math.random()*pts.length/2)*2;P[i*4]=Math.random()*W;P[i*4+1]=Math.random()*H;P[i*4+2]=pts[k];P[i*4+3]=pts[k+1]}
+ const t0=performance.now();let raf;
+ const f=t=>{const k=Math.min(1,(t-t0)/1800),e=1-Math.pow(1-k,3);x.clearRect(0,0,W,H);x.fillStyle='#2f6f68';
+  for(let i=0;i<N;i++){const a=i*4,px=P[a]+(P[a+2]-P[a])*e,py=P[a+1]+(P[a+3]-P[a+1])*e;x.fillRect(px,py,devicePixelRatio,devicePixelRatio)}
+  if(k<1)raf=requestAnimationFrame(f);else setTimeout(endSplash,700)};raf=requestAnimationFrame(f);
+}
+function endSplash(){const s=$('#splash');if(s.classList.contains('off'))return;s.classList.add('off');LS.set('splashed',1)}
+$('#skip').onclick=endSplash;
+
+/* ======================= Démarrage ======================= */
+window.PP={get lang(){return'fr'},get logged(){return logged},setLogged,toast,show:go,renderNav,cTab,tour:()=>PPTour(TOURS.main),sheet,closeSheet};
+app.classList.toggle('dark',dark);setLogged(logged);route();fitMock();
+setTimeout(fitMock,250);
+}
+</script>
+</body>
+</html>
