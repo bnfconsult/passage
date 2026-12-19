@@ -21,7 +21,7 @@ if(/[?&]diag/.test(location.search))(function(){var L=[],box;
 function st(){var s=document.getElementById('sheet'),a=document.getElementById('app'),c=s&&getComputedStyle(s);return 'ecran='+(a?a.getAttribute('data-r'):'?')+' menu='+(s?(/ on/.test(' '+s.className.replace('pv-sheet',''))?'ouvert':'ferme')+' op'+c.opacity+' '+c.visibility:'?')}
 function nm(t){return t&&t.nodeType===1?t.tagName+(t.id?'#'+t.id:'')+(typeof t.className==='string'&&t.className?'.'+t.className.split(' ').join('.'):''):'?'}
 function draw(){if(!document.body)return;if(!box){box=document.createElement('pre');box.id='diag';box.setAttribute('style','position:fixed;left:8px;right:8px;top:38%;z-index:9999;margin:0;background:rgba(0,0,0,.86);color:#fff;font:12px/1.45 monospace;padding:10px;border-radius:10px;white-space:pre-wrap;word-break:break-word;pointer-events:none');document.body.appendChild(box)}
-var v=window.visualViewport;box.textContent='DIAGNOSTIC 4\nlogiciel='+(window.PP?'demarre':'PAS DEMARRE')+' vue='+innerWidth+'x'+innerHeight+(v?' zoom'+v.scale.toFixed(2):'')+'\n'+st()+'\n'+navigator.userAgent.replace('Mozilla/5.0 ','')+'\n--- touchez le burger ---\n'+L.slice(-9).join('\n')}
+var v=window.visualViewport;box.textContent='DIAGNOSTIC 5\nlogiciel='+(window.PP?'demarre':'PAS DEMARRE')+' vue='+innerWidth+'x'+innerHeight+(v?' zoom'+v.scale.toFixed(2):'')+'\n'+st()+'\n'+navigator.userAgent.replace('Mozilla/5.0 ','')+'\n--- touchez le burger ---\n'+L.slice(-9).join('\n')}
 function add(x){L.push(x);draw()}
 window.addEventListener('error',function(e){add('ERREUR '+(e.message||nm(e.target)+' non charge')+' l.'+(e.lineno||''))},true);
 window.addEventListener('unhandledrejection',function(e){add('PROMESSE '+e.reason)});
@@ -570,7 +570,9 @@ button:focus-visible,a:focus-visible,label:focus-within{outline:3px solid #7fb7b
 <noscript><p style="position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#fff;border:2px solid #b45a3a;border-radius:16px;padding:16px">JavaScript est désactivé dans ce navigateur : Passage ne peut pas fonctionner. Ouvrez la page dans Safari, ou réactivez JavaScript dans les réglages de Safari.</p></noscript>
 <div id="print"></div>
 <script>
-{
+/* Fonction, et non simple bloc { } : Safari iOS 16.1 perd les const/let d'un bloc dans les fonctions qui y sont déclarées. */
+(function(){
+'use strict';
 /* ======================= Données ======================= */
 const LS={get(k,d){try{const v=localStorage.getItem('passage_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('passage_'+k,JSON.stringify(v))}catch(e){window.PP?.toast('Enregistrement impossible : la mémoire du navigateur est pleine ou bloquée.')}}};
 const today=new Date();today.setHours(0,0,0,0);
@@ -712,7 +714,7 @@ function renderNav(){const n=active().filter(t=>!done[t[0]]&&daysLeft(t)<=7).len
 $('#menuBtn').onclick=()=>sheet(`<h2 style="margin-bottom:8px">Menu</h2>
  ${[['bo','👤',logged?'Mon espace':'Se connecter'],['kit','🧰','Le kit complet'],['famille','👪','La famille'],['coffre','🗂️','Le coffre à documents'],['dossier','✏️','Ma situation'],['accueil','🌿','Retour au site']].map(([h,i,l])=>`<a class="lnk" href="#${h}" data-close>${i}&nbsp; ${l}</a>`).join('')}
  <button class="lnk" data-close id="mTour">✨&nbsp; Revoir la visite guidée</button>
- <button class="lnk" id="mReset">↺&nbsp; Tout effacer de cet appareil</button><p class="small muted" style="margin-top:12px">Version du 19/12/2026, n° 4</p>`);
+ <button class="lnk" id="mReset">↺&nbsp; Tout effacer de cet appareil</button><p class="small muted" style="margin-top:12px">Version du 19/12/2026, n° 5</p>`);
 document.addEventListener('click',e=>{
   if(e.target.id==='mTour'){setTimeout(()=>tour(TOURS.main),300)}
   if(e.target.id==='mReset')sheet(`<h2>Tout effacer ?</h2><p class="muted" style="margin:10px 0 16px;line-height:1.6">Le dossier, les courriers, la répartition et les pièces du coffre seront supprimés de cet appareil. C'est définitif. Enregistrez une copie avant si vous en avez besoin.</p><div class="pg-acts"><button class="btn ghost" data-export>Enregistrer une copie</button><button class="btn" id="mWipe">Tout effacer</button></div><button class="btn ghost" data-close style="width:100%;margin-top:8px">Annuler</button>`);
@@ -1131,7 +1133,7 @@ $('#skip').onclick=endSplash;
 window.PP={get lang(){return'fr'},get logged(){return logged},setLogged,toast,show:go,renderNav,cTab,tour:()=>PPTour(TOURS.main),sheet,closeSheet};
 app.classList.toggle('dark',dark);setLogged(logged);route();fitMock();
 setTimeout(fitMock,250);
-}
+})();
 </script>
 </body>
 </html>
